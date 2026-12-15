@@ -243,7 +243,7 @@
    Скрытые: debt, savings
    ============================================================ */
 
-const SAVE_KEY = "ochag_v_buryu_save_v3";
+const SAVE_KEY = "ochag_v_buryu_save_v4";
 const TOTAL_TURNS = 32; // 8 лет по 4 сезона
 
 /* ---------- Состояние ---------- */
@@ -260,7 +260,7 @@ function newState(){
     flags:{},
     log:[],
     usedEvents:[],
-    pending:null,
+    pendingId:null,
     over:false,
     history:[],
     achievements:[],
@@ -2831,6 +2831,13 @@ function closeFamilyView(){
    ============================================================ */
 function makeChoice(ev,idx){
   const c=ev.choices[idx];
+  if(!c || typeof c.effect !== "function"){
+    state.pending = chooseEvent();
+    state.pendingId = state.pending ? state.pending.id : null;
+    render();
+    save();
+    return;
+  }
   c.effect(state);
   if(!state.usedEvents.includes(ev.id)) state.usedEvents.push(ev.id);
 
@@ -2867,8 +2874,9 @@ function advanceTurn(){
   if(s.cohesion<=10||s.resilience<=10){
     addLog("Семья на грани…","down");
   }
-  save();
   s.pending=chooseEvent();
+  s.pendingId=s.pending ? s.pending.id : null;
+  save();
   render();
 }
 
@@ -2956,7 +2964,11 @@ function hideOverlay(){
    СОХРАНЕНИЕ
    ============================================================ */
 function save(){
-  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){}
+  try{
+    const toSave = {...state};
+    delete toSave.pending;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(toSave));
+  }catch(e){}
 }
 function load(){
   try{
@@ -2971,16 +2983,28 @@ function load(){
 /* ============================================================
    СТАРТ / РЕСТАРТ
    ============================================================ */
+function restorePending(){
+  if(state.pendingId){
+    const ev = EVENTS.find(e => e.id === state.pendingId);
+    if(ev){ state.pending = ev; return; }
+  }
+  state.pending = chooseEvent();
+  state.pendingId = state.pending ? state.pending.id : null;
+}
+
 function start(){
   const loaded=load();
   if(loaded&&!loaded.over){
     state=loaded;
-    state.pending=state.pending||chooseEvent();
+    // если в старом сохранении pending был объектом без функций — восстанавливаем
+    if(!state.pending || typeof state.pending.choices?.[0]?.effect !== "function"){
+      restorePending();
+    }
     render();
     toast("Игра восстановлена");
   } else {
     state=newState();
-    state.pending=chooseEvent();
+    restorePending();
     addLog("История начинается.","neutral");
     render();
     save();
@@ -2992,7 +3016,7 @@ function restart(){
   document.getElementById("overlay").classList.remove("show");
   document.getElementById("familyView").classList.remove("show");
   state=newState();
-  state.pending=chooseEvent();
+  restorePending();
   addLog("Новая история.","neutral");
   render();
   save();
