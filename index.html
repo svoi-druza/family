@@ -1,0 +1,1962 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Очаг в бурю — расширенная версия</title>
+<style>
+  :root{
+    --bg:#120f0d; --panel:#1c1713; --panel2:#262019; --panel3:#2f261d;
+    --ink:#f3eadc; --muted:#b8aa9b; --accent:#e08a3c; --accent2:#ffb45e;
+    --good:#7fb069; --bad:#d1495b; --warn:#e6b85c; --info:#6fa8dc;
+    --line:#3a3028; --shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Georgia","Times New Roman",serif;line-height:1.5}
+  body{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+  header{padding:12px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#1d1814,#120f0d);display:flex;
+    flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+    position:sticky;top:0;z-index:5}
+  h1{font-size:20px;margin:0;letter-spacing:.5px;white-space:nowrap}
+  h1 span{color:var(--accent)}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .stat{display:flex;flex-direction:column;min-width:70px}
+  .stat b{color:var(--ink);font-size:14px}
+  .bar{height:5px;background:#2c241d;border-radius:4px;margin-top:3px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;transition:width .5s ease}
+  .bar.coh i{background:var(--accent)}
+  .bar.res i{background:var(--good)}
+  .bar.tru i{background:var(--info)}
+  .bar.hea i{background:var(--warn)}
+  .bar.rep i{background:#c78bd6}
+  main{flex:1;display:grid;grid-template-columns:1fr 340px;gap:0}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .stage{padding:20px 26px;max-width:960px;width:100%}
+  .side{border-left:1px solid var(--line);background:var(--panel);
+    padding:16px;overflow:auto;max-height:calc(100vh - 70px)}
+  @media(max-width:900px){.side{border-left:none;border-top:1px solid var(--line);
+    max-height:none}}
+  .scene-title{font-size:23px;margin:0 0 4px;color:var(--accent2)}
+  .scene-sub{color:var(--muted);font-size:13px;margin-bottom:14px;font-style:italic}
+  .scene-text{font-size:16px;margin-bottom:18px;white-space:pre-wrap}
+  .choices{display:flex;flex-direction:column;gap:9px}
+  button.choice{text-align:left;background:var(--panel2);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+    font:inherit;font-size:15px;cursor:pointer;transition:.16s;position:relative;overflow:hidden}
+  button.choice:hover{border-color:var(--accent);background:var(--panel3);transform:translateX(2px)}
+  button.choice:disabled{opacity:.45;cursor:not-allowed}
+  button.choice .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:5px;
+    margin-right:7px;background:#3a2f24;color:var(--warn);vertical-align:1px}
+  button.choice small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+  .side h3{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;
+    color:var(--muted);margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .member{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+  .member:last-child{border-bottom:none}
+  .member .name{font-size:15px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
+  .member .role{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .member .mood{font-size:12px;color:var(--warn);margin-top:4px}
+  .mini{height:4px;background:#2c241d;border-radius:3px;margin-top:3px;overflow:hidden}
+  .mini i{display:block;height:100%;transition:width .4s}
+  .mini.moodbar i{background:var(--good)}
+  .mini.stressbar i{background:var(--bad)}
+  .log{font-size:12px;color:var(--muted);max-height:190px;overflow:auto;
+    padding-top:4px;margin-top:6px}
+  .log p{margin:0 0 3px;line-height:1.35}
+  .log .up{color:var(--good)}
+  .log .down{color:var(--bad)}
+  .log .neutral{color:var(--muted)}
+  .ach{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .ach .badge{font-size:11px;padding:4px 8px;border-radius:6px;background:#2a221b;
+    border:1px solid var(--line);color:var(--muted);opacity:.5}
+  .ach .badge.on{opacity:1;border-color:var(--accent);color:var(--accent2);
+    box-shadow:0 0 10px rgba(224,138,60,.25)}
+  footer{padding:7px 18px;font-size:11px;color:#6f6459;border-top:1px solid var(--line);
+    display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap}
+  .overlay{position:fixed;inset:0;background:rgba(10,8,7,.94);display:none;
+    align-items:center;justify-content:center;padding:24px;z-index:10;overflow:auto}
+  .overlay.show{display:flex}
+  .endcard{max-width:680px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:28px;box-shadow:var(--shadow);width:100%}
+  .endcard h2{color:var(--accent2);margin-top:0;font-size:26px}
+  .endcard .verdict{font-size:15px;margin:14px 0;white-space:pre-wrap}
+  .btn{background:var(--accent);color:#1a1410;border:none;border-radius:9px;
+    padding:11px 20px;font:inherit;font-weight:bold;cursor:pointer;margin-top:10px;transition:.15s}
+  .btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);margin-left:8px}
+  .phase{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:var(--panel3);border:1px solid var(--accent);color:var(--ink);
+    padding:9px 18px;border-radius:9px;font-size:13px;opacity:0;
+    transition:opacity .3s;pointer-events:none;z-index:30;box-shadow:var(--shadow)}
+  .toast.show{opacity:1}
+  .hearth-wrap{display:flex;justify-content:center;margin:6px 0 14px}
+  svg.hearth{width:150px;height:110px;filter:drop-shadow(0 0 14px rgba(224,138,60,.35))}
+  .flame{transform-origin:50% 90%;animation:flick 1.6s ease-in-out infinite}
+  .flame2{transform-origin:50% 90%;animation:flick 1.1s ease-in-out infinite reverse}
+  .flame3{transform-origin:50% 90%;animation:flick 2.1s ease-in-out infinite}
+  @keyframes flick{0%,100%{transform:scaleY(1) scaleX(1)}50%{transform:scaleY(1.12) scaleX(.94)}}
+  .spark{animation:rise 2.4s linear infinite;opacity:0}
+  .spark:nth-child(2){animation-delay:.6s}
+  .spark:nth-child(3){animation-delay:1.2s}
+  .spark:nth-child(4){animation-delay:1.8s}
+  @keyframes rise{0%{transform:translateY(0);opacity:0}
+    20%{opacity:.9}100%{transform:translateY(-30px);opacity:0}}
+  .graph{margin-top:10px;background:#161311;border:1px solid var(--line);
+    border-radius:8px;padding:8px}
+  .graph h4{font-size:10px;color:var(--muted);margin:0 0 4px;text-transform:uppercase;letter-spacing:1px}
+  canvas{width:100%;height:70px;display:block}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .filters span{font-size:10px;padding:2px 7px;border-radius:5px;background:#2a221b;
+    border:1px solid var(--line);color:var(--muted)}
+  .hidden{display:none}
+  .tooltip{position:fixed;background:var(--panel3);border:1px solid var(--accent);
+    color:var(--ink);padding:6px 10px;border-radius:7px;font-size:12px;z-index:40;
+    pointer-events:none;max-width:240px;box-shadow:var(--shadow)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Очаг <span>в бурю</span></h1>
+  <div class="stats">
+    <div class="stat">Сплочённость <b id="cohVal">50</b>
+      <div class="bar coh"><i id="cohBar"></i></div></div>
+    <div class="stat">Устойчивость <b id="resVal">50</b>
+      <div class="bar res"><i id="resBar"></i></div></div>
+    <div class="stat">Доверие <b id="truVal">50</b>
+      <div class="bar tru"><i id="truBar"></i></div></div>
+    <div class="stat">Здоровье <b id="heaVal">60</b>
+      <div class="bar hea"><i id="heaBar"></i></div></div>
+    <div class="stat">Репутация <b id="repVal">50</b>
+      <div class="bar rep"><i id="repBar"></i></div></div>
+    <div class="stat">Деньги <b id="moneyVal">40</b></div>
+    <div class="stat">Время <b id="timeVal">—</b></div>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="phase" id="phaseLabel">Год 1 · Весна</div>
+    <div class="hearth-wrap">
+      <svg class="hearth" viewBox="0 0 200 140" aria-hidden="true">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="80%" r="60%">
+            <stop offset="0%" stop-color="#ffcf7a" stop-opacity=".9"/>
+            <stop offset="60%" stop-color="#e08a3c" stop-opacity=".35"/>
+            <stop offset="100%" stop-color="#e08a3c" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="100" cy="110" rx="80" ry="34" fill="url(#glow)"/>
+        <!-- камни очага -->
+        <ellipse cx="60" cy="118" rx="18" ry="10" fill="#3a3028"/>
+        <ellipse cx="140" cy="118" rx="18" ry="10" fill="#3a3028"/>
+        <ellipse cx="100" cy="124" rx="22" ry="11" fill="#4a3d32"/>
+        <!-- поленья -->
+        <rect x="62" y="104" width="76" height="9" rx="4" fill="#5a4030" transform="rotate(-8 100 108)"/>
+        <rect x="64" y="108" width="72" height="9" rx="4" fill="#4a3426" transform="rotate(9 100 112)"/>
+        <!-- пламя -->
+        <path class="flame" d="M100 40 C112 62 128 70 122 92 C118 106 106 110 100 110 C94 110 82 106 78 92 C72 70 88 62 100 40Z" fill="#ff9b3d"/>
+        <path class="flame2" d="M100 58 C108 72 116 78 112 94 C109 104 104 107 100 107 C96 107 91 104 88 94 C84 78 92 72 100 58Z" fill="#ffd166"/>
+        <path class="flame3" d="M100 74 C104 82 108 86 106 96 C104 102 102 104 100 104 C98 104 96 102 94 96 C92 86 96 82 100 74Z" fill="#fff3b0"/>
+        <!-- искры -->
+        <circle class="spark" cx="92" cy="58" r="2" fill="#ffd166"/>
+        <circle class="spark" cx="108" cy="54" r="1.6" fill="#ff9b3d"/>
+        <circle class="spark" cx="100" cy="48" r="1.8" fill="#fff3b0"/>
+        <circle class="spark" cx="86" cy="66" r="1.4" fill="#ffd166"/>
+      </svg>
+    </div>
+    <h2 class="scene-title" id="sceneTitle">Загрузка…</h2>
+    <div class="scene-sub" id="sceneSub"></div>
+    <div class="scene-text" id="sceneText"></div>
+    <div class="choices" id="choices"></div>
+  </section>
+
+  <aside class="side">
+    <h3>Семья</h3>
+    <div id="members"></div>
+    <h3>Динамика</h3>
+    <div class="graph">
+      <h4>Сплочённость / Устойчивость / Доверие</h4>
+      <canvas id="graph" width="300" height="70"></canvas>
+      <div class="filters">
+        <span style="color:var(--accent)">● Сплочённость</span>
+        <span style="color:var(--good)">● Устойчивость</span>
+        <span style="color:var(--info)">● Доверие</span>
+      </div>
+    </div>
+    <h3>Достижения</h3>
+    <div class="ach" id="achievements"></div>
+    <h3>Дневник</h3>
+    <div class="log" id="log"></div>
+  </aside>
+</main>
+
+<footer>
+  <span>Очаг в бурю · v2 · интерактивная семейная драма</span>
+  <span id="saveInfo">автосохранение включено</span>
+</footer>
+
+<div class="overlay" id="overlay">
+  <div class="endcard">
+    <h2 id="endTitle"></h2>
+    <div class="verdict" id="endText"></div>
+    <button class="btn" onclick="restart()">Начать заново</button>
+    <button class="btn ghost" onclick="hideOverlay()">Посмотреть на семью</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="tooltip hidden" id="tooltip"></div>
+
+<script>
+/* ============================================================
+   ОЧАГ В БУРЮ — v2
+   Семья: мама (Аня), бабушка (Вера Петровна), сын (Тимур)
+   Ресурсы: cohesion, resilience, trust, health, reputation, money
+   Скрытые: debt, savings
+   ============================================================ */
+
+const SAVE_KEY = "ochag_v_buryu_save_v2";
+const TOTAL_TURNS = 28; // 7 лет по 4 сезона
+
+/* ---------- Состояние ---------- */
+function newState(){
+  return {
+    year:1, season:0, turn:0,
+    cohesion:55, resilience:50, trust:50, health:60, reputation:50,
+    money:40, debt:0, savings:0,
+    members:{
+      mom:{ name:"Аня", role:"мама", mood:60, stress:40 },
+      gran:{ name:"Вера Петровна", role:"бабушка", mood:55, stress:45 },
+      son:{ name:"Тимур", role:"сын", mood:65, stress:30 }
+    },
+    flags:{},
+    log:[],
+    usedEvents:[],
+    pending:null,
+    over:false,
+    history:[],        // {turn, cohesion, resilience, trust}
+    achievements:[],   // id
+    soundOn:true,
+    startedAt:Date.now()
+  };
+}
+
+const SEASONS = ["Весна","Лето","Осень","Зима"];
+
+/* ---------- Утилиты ---------- */
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const fmt=n=>n>0?"+"+n:""+n;
+
+function toast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._t);
+  t._t=setTimeout(()=>t.classList.remove("show"),1900);
+}
+
+/* ---------- Звук (WebAudio) ---------- */
+let audioCtx=null;
+function beep(freq=440,dur=.12,type="sine",vol=.05){
+  if(!state||!state.soundOn) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.value=vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime+dur);
+    o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function sfxGood(){ beep(660,.1,"sine",.04); setTimeout(()=>beep(880,.12,"sine",.04),90); }
+function sfxBad(){ beep(220,.18,"sawtooth",.04); }
+function sfxNeutral(){ beep(440,.08,"triangle",.035); }
+function sfxAchieve(){ beep(523,.1); setTimeout(()=>beep(659,.1),80); setTimeout(()=>beep(784,.14),160); }
+
+/* ---------- Лог ---------- */
+function addLog(text,kind="neutral"){
+  state.log.unshift({text,kind});
+  if(state.log.length>80) state.log.pop();
+}
+
+/* ---------- Изменения ресурсов ---------- */
+function chCohesion(d){ state.cohesion=clamp(state.cohesion+d);
+  if(d){ addLog(`Сплочённость ${fmt(d)}`, d>0?"up":"down"); } }
+function chResilience(d){ state.resilience=clamp(state.resilience+d);
+  if(d){ addLog(`Устойчивость ${fmt(d)}`, d>0?"up":"down"); } }
+function chTrust(d){ state.trust=clamp(state.trust+d);
+  if(d){ addLog(`Доверие ${fmt(d)}`, d>0?"up":"down"); } }
+function chHealth(d){ state.health=clamp(state.health+d);
+  if(d){ addLog(`Здоровье ${fmt(d)}`, d>0?"up":"down"); } }
+function chReputation(d){ state.reputation=clamp(state.reputation+d);
+  if(d){ addLog(`Репутация ${fmt(d)}`, d>0?"up":"down"); } }
+function chMoney(d){ state.money=Math.max(0,state.money+d);
+  if(d){ addLog(`Деньги ${fmt(d)}`, d>0?"up":"down"); } }
+function chMember(id,mood=0,stress=0){
+  const m=state.members[id];
+  m.mood=clamp(m.mood+mood); m.stress=clamp(m.stress+stress);
+  if(mood||stress) addLog(`${m.name}: настроение ${fmt(mood)}, стресс ${fmt(stress)}`,
+    (mood - stress)>=0?"up":"down");
+}
+function chDebt(d){ state.debt=Math.max(0,state.debt+d);
+  if(d){ addLog(`Долг ${fmt(d)}`, d>0?"down":"up"); } }
+
+/* ============================================================
+   СОБЫТИЯ
+   phase: 0 весна,1 лето,2 осень,3 зима, null — любое
+   cond(state)->bool
+   choices:[{label,hint,tag,effect}]
+   ============================================================ */
+const EVENTS = [
+
+/* ============ БЫТ ============ */
+{ id:"rent", title:"Квартплата", sub:"Счёт на столе",
+  text:"На кухне — счёт за квартиру. Бабушка говорит, что «в наше время столько не брали», мама молча считает, сын делает вид, что не слышит.",
+  cond:s=>true,
+  choices:[
+    {label:"Заплатить полностью", hint:"−25 денег, устойчивость +6", tag:"Ответственность",
+      effect:s=>{ chMoney(-25); chResilience(6); chMember("mom",-3,-4); }},
+    {label:"Попросить отсрочку", hint:"Устойчивость −5, стресс мамы +8", tag:"Риск",
+      effect:s=>{ chResilience(-5); chMember("mom",-4,8); }},
+    {label:"Пусть бабушка добавит из пенсии", hint:"Деньги +10, сплочённость −6", tag:"Конфликт",
+      effect:s=>{ chMoney(10); chCohesion(-6); chMember("gran",-8,5); }}
+  ]},
+
+{ id:"dinner", title:"Семейный ужин", sub:"Пятничный вечер",
+  text:"Мама предлагает собраться за одним столом. Бабушка уже накрыла, сын хочет уйти к друзьям.",
+  cond:s=>true,
+  choices:[
+    {label:"Настоять на общем ужине", hint:"Сплочённость +8, сын −5", tag:"Традиция",
+      effect:s=>{ chCohesion(8); chMember("son",-5,4); chMember("mom",4,-3); }},
+    {label:"Отпустить сына", hint:"Сын +6, сплочённость −4", tag:"Свобода",
+      effect:s=>{ chCohesion(-4); chMember("son",6,-3); }},
+    {label:"Устроить ужин с играми", hint:"−5 денег, сплочённость +10", tag:"Тепло",
+      effect:s=>{ chMoney(-5); chCohesion(10);
+        chMember("mom",4,-4); chMember("gran",4,-4); chMember("son",5,-4); }}
+  ]},
+
+{ id:"groceries", title:"Продукты", sub:"Холодильник пуст",
+  text:"Надо закупиться. Бабушка предлагает рынок, мама — супермаркет, сын — фастфуд.",
+  cond:s=>true,
+  choices:[
+    {label:"Рынок, всё свежее", hint:"−18 денег, здоровье +5, бабушка +5", tag:"Здоровье",
+      effect:s=>{ chMoney(-18); chHealth(5); chMember("gran",5,-3); }},
+    {label:"Супермаркет по списку", hint:"−15 денег, нейтрально", tag:"Обычно",
+      effect:s=>{ chMoney(-15); }},
+    {label:"Быстрая еда", hint:"−8 денег, здоровье −6, сын +5", tag:"Экономия",
+      effect:s=>{ chMoney(-8); chHealth(-6); chMember("son",5,0); chMember("gran",-4,3); }}
+  ]},
+
+{ id:"repair", title:"Кран течёт", sub:"Быт",
+  text:"На кухне течёт кран. Можно вызвать мастера или починить самим.",
+  cond:s=>true,
+  choices:[
+    {label:"Вызвать мастера", hint:"−20 денег, устойчивость +5", tag:"Простота",
+      effect:s=>{ chMoney(-20); chResilience(5); }},
+    {label:"Починить с сыном", hint:"Сплочённость +7, сын +4, устойчивость +3", tag:"Вместе",
+      effect:s=>{ chCohesion(7); chResilience(3); chMember("son",4,-3); }},
+    {label:"Заклеить скотчем", hint:"Устойчивость −4", tag:"Авось",
+      effect:s=>{ chResilience(-4); }}
+  ]},
+
+{ id:"clothes", title:"Сын вырос из куртки", sub:"Одежда",
+  text:"Тимур вырос, куртка стала мала. На улице холодает.",
+  cond:s=>s.season===2||s.season===3,
+  choices:[
+    {label:"Купить новую", hint:"−22 денег, сын +6", tag:"Нужно",
+      effect:s=>{ chMoney(-22); chMember("son",6,-3); }},
+    {label:"Доношенная от соседа", hint:"Бесплатно, сын −5, репутация −2", tag:"Экономия",
+      effect:s=>{ chMember("son",-5,5); chReputation(-2); }},
+    {label:"Перешить своими руками", hint:"Сплочённость +5, бабушка +4, −3 денег", tag:"Умелость",
+      effect:s=>{ chCohesion(5); chMoney(-3); chMember("gran",4,-2); }}
+  ]},
+
+{ id:"leak_roof", title:"Крыша протекает", sub:"Дом",
+  text:"После дождя на потолке пятно. Нужно решать до зимы.",
+  cond:s=>s.season===2,
+  choices:[
+    {label:"Нанять кровельщика", hint:"−35 денег, устойчивость +9", tag:"Надёжно",
+      effect:s=>{ if(s.money>=35){ chMoney(-35); chResilience(9); s.flags.roofFixed=true; } else toast("Не хватает денег"); }},
+    {label:"Закрыть плёнкой", hint:"−5 денег, устойчивость −4", tag:"Времянка",
+      effect:s=>{ chMoney(-5); chResilience(-4); }},
+    {label:"Попросить соседа помочь", hint:"Репутация +4, сплочённость +4, −10 денег", tag:"Соседи",
+      effect:s=>{ chMoney(-10); chReputation(4); chCohesion(4); }}
+  ]},
+
+/* ============ СЕЗОННЫЕ ============ */
+{ id:"spring_garden", title:"Весенняя посадка", sub:"Огород у дома",
+  text:"Бабушка хочет посадить овощи. Это время и силы, но своя еда — экономия.",
+  phase:0,
+  choices:[
+    {label:"Помочь бабушке", hint:"Сплочённость +7, бабушка +6, флаг огорода", tag:"Труд",
+      effect:s=>{ chCohesion(7); chMember("gran",6,-5); s.flags.garden=true; }},
+    {label:"Купить овощи в магазине", hint:"−10 денег", tag:"Простота",
+      effect:s=>{ chMoney(-10); chMember("gran",-3,0); }},
+    {label:"Отложить на потом", hint:"Ничего", tag:"Нейтрально",
+      effect:s=>{}}
+  ]},
+
+{ id:"spring_cleaning", title:"Генеральная уборка", sub:"Весна",
+  text:"Мама предлагает разобрать шкафы. Бабушка боится выбросить «ценное».",
+  phase:0,
+  choices:[
+    {label:"Разобрать вместе", hint:"Сплочённость +6, устойчивость +4, все +2", tag:"Порядок",
+      effect:s=>{ chCohesion(6); chResilience(4);
+        chMember("mom",2,-2); chMember("gran",2,-2); chMember("son",2,-2); }},
+    {label:"Выбросить старое без спроса", hint:"Сплочённость −8, бабушка −10", tag:"Конфликт",
+      effect:s=>{ chCohesion(-8); chMember("gran",-10,8); }},
+    {label:"Не трогать", hint:"Ничего", tag:"Пауза",
+      effect:s=>{}}
+  ]},
+
+{ id:"summer_camp", title:"Летний лагерь", sub:"Путёвка для сына",
+  text:"Тимур хочет в лагерь. Путёвка стоит денег, но это опыт и друзья.",
+  phase:1,
+  choices:[
+    {label:"Оплатить путёвку", hint:"−40 денег, сын +12, устойчивость +5", tag:"Инвестиция",
+      effect:s=>{ if(s.money>=40){ chMoney(-40); chMember("son",12,-10); chResilience(5); } else toast("Не хватает денег"); }},
+    {label:"Отправить к бабушке на дачу", hint:"Бесплатно, бабушка +5, сын +3", tag:"Семья",
+      effect:s=>{ chMember("gran",5,-4); chMember("son",3,-4); chCohesion(4); }},
+    {label:"Оставить дома", hint:"Сын −8, стресс +6", tag:"Экономия",
+      effect:s=>{ chMember("son",-8,6); chMoney(5); }}
+  ]},
+
+{ id:"summer_sea", title:"Поездка на море?", sub:"Мечта",
+  text:"Сын мечтает увидеть море. Но это большие расходы.",
+  phase:1,
+  choices:[
+    {label:"Накопить и поехать", hint:"−70 денег, сплочённость +14, все +10, здоровье +8", tag:"Мечта",
+      effect:s=>{ if(s.money>=70){ chMoney(-70); chCohesion(14); chHealth(8);
+        chMember("mom",10,-12); chMember("gran",8,-10); chMember("son",14,-12); s.flags.sea=true; }
+        else toast("Не хватает денег"); }},
+    {label:"Поехать на речку", hint:"−10 денег, сплочённость +5, сын +5", tag:"Скромно",
+      effect:s=>{ chMoney(-10); chCohesion(5); chMember("son",5,-5); }},
+    {label:"Отложить мечту", hint:"Сын −6, сплочённость −3", tag:"Экономия",
+      effect:s=>{ chMember("son",-6,4); chCohesion(-3); }}
+  ]},
+
+{ id:"autumn_harvest", title:"Урожай и заготовки", sub:"Осень",
+  text:"Если весной сажали — пора собирать. Бабушка зовёт крутить банки.",
+  phase:2, cond:s=>s.flags.garden,
+  choices:[
+    {label:"Всей семьёй на заготовки", hint:"Сплочённость +9, деньги +15, все +4", tag:"Традиция",
+      effect:s=>{ chCohesion(9); chMoney(15);
+        chMember("mom",4,-5); chMember("gran",5,-5); chMember("son",3,-3); }},
+    {label:"Купить готовое", hint:"−15 денег", tag:"Простота",
+      effect:s=>{ chMoney(-15); }}
+  ]},
+
+{ id:"autumn_school", title:"Начало учёбы", sub:"Сентябрь",
+  text:"Тимуру нужны тетради, форма и новые учебники. Расходы.",
+  phase:2,
+  choices:[
+    {label:"Купить всё новое", hint:"−30 денег, сын +6, репутация +3", tag:"Обычно",
+      effect:s=>{ if(s.money>=30){ chMoney(-30); chMember("son",6,-3); chReputation(3); } else toast("Не хватает денег"); }},
+    {label:"Доношенное и б/у", hint:"−10 денег, сын −4", tag:"Экономия",
+      effect:s=>{ chMoney(-10); chMember("son",-4,4); }},
+    {label:"Попросить помощь у школы", hint:"−5 денег, репутация −3, сын +2", tag:"Бюрократия",
+      effect:s=>{ chMoney(-5); chReputation(-3); chMember("son",2,-2); }}
+  ]},
+
+{ id:"winter_holidays", title:"Зимние праздники", sub:"Новый год",
+  text:"До праздника неделя. Денег в обрез, но сын ждёт чуда, бабушка — гостей.",
+  phase:3,
+  choices:[
+    {label:"Скромный праздник своими руками", hint:"Сплочённость +10, все +6, −10 денег", tag:"Тепло",
+      effect:s=>{ chCohesion(10); chMoney(-10);
+        chMember("mom",6,-5); chMember("gran",6,-5); chMember("son",8,-5); }},
+    {label:"Взять кредит на подарки", hint:"Деньги +40, устойчивость −10, долг +1", tag:"Риск",
+      effect:s=>{ chMoney(40); chResilience(-10); chDebt(1); chMember("son",10,-5); }},
+    {label:"Отметить тихо", hint:"Сплочённость −4, сын −6", tag:"Экономия",
+      effect:s=>{ chCohesion(-4); chMember("son",-6,4); chMoney(8); }}
+  ]},
+
+{ id:"winter_flu", title:"Грипп в доме", sub:"Зима",
+  text:"Все чихают. Нужно решить, как лечиться.",
+  phase:3,
+  choices:[
+    {label:"Вызвать врача", hint:"−25 денег, здоровье +10, все +3", tag:"Забота",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chHealth(10);
+        chMember("mom",3,-5); chMember("gran",3,-5); chMember("son",3,-5); } else toast("Не хватает денег"); }},
+    {label:"Домашние средства", hint:"Здоровье +4, сплочённость +5, бабушка +3", tag:"Традиция",
+      effect:s=>{ chHealth(4); chCohesion(5); chMember("gran",3,-3); }},
+    {label:"Перетерпеть", hint:"Здоровье −8, стресс +6", tag:"Авось",
+      effect:s=>{ chHealth(-8); chMember("mom",-4,6); }}
+  ]},
+
+/* ============ КРИЗИСЫ ============ */
+{ id:"job_loss", title:"Маму сокращают", sub:"Кризис",
+  text:"Аню предупредили об увольнении. Это удар по бюджету и по ней самой.",
+  cond:s=>s.turn>=6&&!s.flags.jobLoss,
+  choices:[
+    {label:"Поддержать, вместе искать работу", hint:"Сплочённость +10, мама +5, стресс −8", tag:"Солидарность",
+      effect:s=>{ s.flags.jobLoss=true; chCohesion(10); chResilience(5); chMember("mom",5,-8); }},
+    {label:"Сказать: «Разберёшься сама»", hint:"Мама −10, стресс +15, сплочённость −8", tag:"Отстранение",
+      effect:s=>{ s.flags.jobLoss=true; chCohesion(-8); chMember("mom",-10,15); }},
+    {label:"Бабушка отдаёт часть пенсии", hint:"Деньги +20, бабушка −6, сплочённость +5", tag:"Жертва",
+      effect:s=>{ s.flags.jobLoss=true; chMoney(20); chMember("gran",-6,6); chCohesion(5); }}
+  ]},
+
+{ id:"gran_health", title:"Больница", sub:"Серьёзный поворот",
+  text:"У бабушки обострение. Нужны деньги на лечение и уход.",
+  cond:s=>s.turn>=10&&s.members.gran.stress>55,
+  choices:[
+    {label:"Собрать деньги всем миром", hint:"−35 денег, бабушка +12, сплочённость +8", tag:"Забота",
+      effect:s=>{ if(s.money>=35){ chMoney(-35); chMember("gran",12,-15); chCohesion(8); chHealth(6); }
+        else toast("Не хватает денег"); }},
+    {label:"Оформить помощь по программе", hint:"−10 денег, стресс мамы +10", tag:"Бюрократия",
+      effect:s=>{ chMoney(-10); chMember("mom",-4,10); chMember("gran",6,-8); }},
+    {label:"Лечиться дома", hint:"Бабушка −12, устойчивость −8, здоровье −6", tag:"Риск",
+      effect:s=>{ chMember("gran",-12,12); chResilience(-8); chHealth(-6); }}
+  ]},
+
+{ id:"son_rebellion", title:"Бунт сына", sub:"Подростковый кризис",
+  text:"Тимур закрылся в комнате и говорит, что его никто не понимает.",
+  cond:s=>s.turn>=8&&s.members.son.stress>55,
+  choices:[
+    {label:"Сесть и выслушать", hint:"Сын +12, стресс −15, сплочённость +8, доверие +6", tag:"Диалог",
+      effect:s=>{ chMember("son",12,-15); chCohesion(8); chTrust(6); }},
+    {label:"Настоять на своём", hint:"Сын −12, стресс +10, устойчивость +4", tag:"Строгость",
+      effect:s=>{ chMember("son",-12,10); chResilience(4); chTrust(-4); }},
+    {label:"Дать пространство", hint:"Сын +3, стресс −6, сплочённость −2", tag:"Пауза",
+      effect:s=>{ chMember("son",3,-6); chCohesion(-2); }}
+  ]},
+
+{ id:"mom_burnout", title:"Мама на пределе", sub:"Выгорание",
+  text:"Аня срывается на всех. Она не спала три ночи.",
+  cond:s=>s.members.mom.stress>65,
+  choices:[
+    {label:"Отправить её на выходные отдыхать", hint:"−15 денег, мама +15, стресс −20", tag:"Забота",
+      effect:s=>{ if(s.money>=15){ chMoney(-15); chMember("mom",15,-20); chCohesion(6); chHealth(4); }
+        else toast("Не хватает денег"); }},
+    {label:"Взять часть дел на себя", hint:"Мама +8, стресс −10, устойчивость +4", tag:"Помощь",
+      effect:s=>{ chMember("mom",8,-10); chResilience(4); }},
+    {label:"Сказать «держись»", hint:"Мама −5, стресс +8", tag:"Формально",
+      effect:s=>{ chMember("mom",-5,8); }}
+  ]},
+
+{ id:"debt_collect", title:"Долг напоминает о себе", sub:"Финансы",
+  text:"Из-за кредита звонят из банка. Нужно решать.",
+  cond:s=>s.flags.debt&&s.turn%4===0,
+  choices:[
+    {label:"Выплатить часть", hint:"−25 денег, устойчивость +8, долг −1", tag:"Ответственность",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chResilience(8); chDebt(-1); } else toast("Не хватает денег"); }},
+    {label:"Отложить", hint:"Устойчивость −6, стресс +8", tag:"Риск",
+      effect:s=>{ chResilience(-6); chMember("mom",-4,8); }}
+  ]},
+
+{ id:"debt_court", title:"Долг дошёл до суда", sub:"Кризис",
+  text:"Банк подал в суд. Это серьёзно.",
+  cond:s=>s.debt>=2,
+  choices:[
+    {label:"Заключить мировое соглашение", hint:"−40 денег, долг −2, устойчивость +5", tag:"Решение",
+      effect:s=>{ if(s.money>=40){ chMoney(-40); chDebt(-2); chResilience(5); } else toast("Не хватает денег"); }},
+    {label:"Игнорировать", hint:"Репутация −10, устойчивость −10", tag:"Ошибка",
+      effect:s=>{ chReputation(-10); chResilience(-10); chDebt(1); }}
+  ]},
+
+{ id:"eviction", title:"Угроза выселения", sub:"Кризис",
+  text:"Хозяин квартиры требует освободить жильё. Нужно срочно искать вариант.",
+  cond:s=>s.turn>=14&&s.money<20&&s.resilience<40,
+  choices:[
+    {label:"Просить отсрочку", hint:"Устойчивость −6, стресс +10", tag:"Унижение",
+      effect:s=>{ chResilience(-6); chMember("mom",-6,10); }},
+    {label:"Переехать к знакомым", hint:"Сплочённость −4, репутация −3, устойчивость −4", tag:"Времянка",
+      effect:s=>{ chCohesion(-4); chReputation(-3); chResilience(-4); }},
+    {label:"Занять денег", hint:"Деньги +30, долг +1", tag:"Долг",
+      effect:s=>{ chMoney(30); chDebt(1); chResilience(-3); }}
+  ]},
+
+/* ============ ЦЕННОСТИ ============ */
+{ id:"family_council", title:"Семейный совет", sub:"Общее решение",
+  text:"Нужно решить, на что потратить небольшую сумму. Каждый тянет в свою сторону.",
+  cond:s=>s.turn%7===0,
+  choices:[
+    {label:"Ремонт в доме", hint:"−20 денег, устойчивость +8, сплочённость +4", tag:"Быт",
+      effect:s=>{ chMoney(-20); chResilience(8); chCohesion(4); }},
+    {label:"Обучение сына", hint:"−20 денег, сын +8, устойчивость +5", tag:"Будущее",
+      effect:s=>{ chMoney(-20); chMember("son",8,-4); chResilience(5); }},
+    {label:"Отложить на чёрный день", hint:"Устойчивость +6, savings +10", tag:"Осторожность",
+      effect:s=>{ chResilience(6); s.savings=(s.savings||0)+10; chMember("gran",3,-2); }}
+  ]},
+
+{ id:"old_photo", title:"Старый альбом", sub:"Память",
+  text:"Бабушка достала фотографии. Мама плачет, сын впервые видит молодую бабушку.",
+  cond:s=>s.turn>=4,
+  choices:[
+    {label:"Провести вечер воспоминаний", hint:"Сплочённость +10, все +5, доверие +5", tag:"Память",
+      effect:s=>{ chCohesion(10); chTrust(5);
+        chMember("mom",5,-6); chMember("gran",6,-6); chMember("son",5,-4); }},
+    {label:"Оцифровать фото", hint:"−5 денег, сплочённость +5", tag:"Современность",
+      effect:s=>{ chMoney(-5); chCohesion(5); }},
+    {label:"Отложить альбом", hint:"Сплочённость −3", tag:"Нейтрально",
+      effect:s=>{ chCohesion(-3); }}
+  ]},
+
+{ id:"neighbor_help", title:"Сосед просит помощи", sub:"Внешний мир",
+  text:"Соседке нужна помощь с переездом. Это время, но и доброе дело.",
+  cond:s=>s.turn%6===0,
+  choices:[
+    {label:"Помочь всей семьёй", hint:"Сплочённость +6, репутация +5, усталость", tag:"Добро",
+      effect:s=>{ chCohesion(6); chReputation(5);
+        chMember("mom",2,5); chMember("son",3,4); }},
+    {label:"Отказаться", hint:"Сплочённость −2, репутация −2", tag:"Экономия сил",
+      effect:s=>{ chCohesion(-2); chReputation(-2); }}
+  ]},
+
+{ id:"charity", title:"Благотворительность", sub:"Выбор сердца",
+  text:"В школе собирают помощь для детей из трудных семей.",
+  cond:s=>s.turn%9===0,
+  choices:[
+    {label:"Пожертвовать немного", hint:"−10 денег, репутация +6, доверие +4", tag:"Добро",
+      effect:s=>{ if(s.money>=10){ chMoney(-10); chReputation(6); chTrust(4); } else toast("Не хватает денег"); }},
+    {label:"Помочь вещами", hint:"Репутация +3, сплочённость +3", tag:"Скромно",
+      effect:s=>{ chReputation(3); chCohesion(3); }},
+    {label:"Не участвовать", hint:"Репутация −2", tag:"Нейтрально",
+      effect:s=>{ chReputation(-2); }}
+  ]},
+
+{ id:"religion", title:"Праздник в доме", sub:"Традиция",
+  text:"Бабушка хочет отметить церковный праздник. Мама не уверена, сын равнодушен.",
+  cond:s=>s.turn%8===0,
+  choices:[
+    {label:"Отметить всей семьёй", hint:"Сплочённость +7, бабушка +6, доверие +3", tag:"Традиция",
+      effect:s=>{ chCohesion(7); chTrust(3); chMember("gran",6,-4); }},
+    {label:"Отметить тихо с бабушкой", hint:"Бабушка +4, сплочённость +2", tag:"Уважение",
+      effect:s=>{ chMember("gran",4,-3); chCohesion(2); }},
+    {label:"Отказаться", hint:"Бабушка −5, сплочённость −2", tag:"Нейтрально",
+      effect:s=>{ chMember("gran",-5,3); chCohesion(-2); }}
+  ]},
+
+{ id:"education_mom", title:"Мама хочет учиться", sub:"Развитие",
+  text:"Аня задумалась о курсах повышения квалификации. Это время и деньги.",
+  cond:s=>s.turn>=5&&s.members.mom.mood<65,
+  choices:[
+    {label:"Поддержать и оплатить", hint:"−30 денег, мама +12, устойчивость +6", tag:"Инвестиция",
+      effect:s=>{ if(s.money>=30){ chMoney(-30); chMember("mom",12,-10); chResilience(6); s.flags.momStudy=true; }
+        else toast("Не хватает денег"); }},
+    {label:"Поддержать морально", hint:"Мама +5, доверие +4", tag:"Слова",
+      effect:s=>{ chMember("mom",5,-4); chTrust(4); }},
+    {label:"Отговорить", hint:"Мама −6, сплочённость −3", tag:"Осторожность",
+      effect:s=>{ chMember("mom",-6,5); chCohesion(-3); }}
+  ]},
+
+/* ============ ВНЕШНИЕ ВЫЗОВЫ ============ */
+{ id:"pandemic", title:"Эпидемия", sub:"Внешний мир",
+  text:"В городе эпидемия. Школы закрыты, работы меньше, все дома.",
+  cond:s=>s.turn>=12&&!s.flags.pandemic,
+  choices:[
+    {label:"Соблюдать режим, держаться вместе", hint:"Сплочённость +8, здоровье +4, устойчивость −4", tag:"Солидарность",
+      effect:s=>{ s.flags.pandemic=true; chCohesion(8); chHealth(4); chResilience(-4); }},
+    {label:"Работать из дома", hint:"Деньги −10, стресс +8, устойчивость +3", tag:"Адаптация",
+      effect:s=>{ s.flags.pandemic=true; chMoney(-10); chResilience(3); chMember("mom",-3,8); }},
+    {label:"Игнорировать", hint:"Здоровье −10, репутация −4", tag:"Риск",
+      effect:s=>{ s.flags.pandemic=true; chHealth(-10); chReputation(-4); }}
+  ]},
+
+{ id:"inflation", title:"Цены выросли", sub:"Экономика",
+  text:"Продукты подорожали. Привычный бюджет не сходится.",
+  cond:s=>s.turn>=10&&s.turn%5===0,
+  choices:[
+    {label:"Урезать расходы", hint:"Деньги +10, сплочённость −3, стресс +5", tag:"Экономия",
+      effect:s=>{ chMoney(10); chCohesion(-3); chMember("mom",-2,5); }},
+    {label:"Найти подработку", hint:"Деньги +20, стресс +10, здоровье −3", tag:"Труд",
+      effect:s=>{ chMoney(20); chMember("mom",-3,10); chHealth(-3); }},
+    {label:"Тратить накопления", hint:"Деньги +15, savings −15", tag:"Подушка",
+      effect:s=>{ if((s.savings||0)>=15){ s.savings-=15; chMoney(15); } else toast("Накоплений нет"); }}
+  ]},
+
+{ id:"layoff_wave", title:"Волна сокращений", sub:"Работа",
+  text:"На работе мамы снова неспокойно. Ходят слухи о новых сокращениях.",
+  cond:s=>s.turn>=16&&s.flags.jobLoss,
+  choices:[
+    {label:"Мама ищет новое место заранее", hint:"Деньги −5, устойчивость +5, стресс +6", tag:"Проактивность",
+      effect:s=>{ chMoney(-5); chResilience(5); chMember("mom",-2,6); }},
+    {label:"Ждать, что пронесёт", hint:"Стресс +8, устойчивость −3", tag:"Авось",
+      effect:s=>{ chMember("mom",-3,8); chResilience(-3); }}
+  ]},
+
+{ id:"move_city", title:"Предложение переезда", sub:"Большой выбор",
+  text:"Маме предлагают работу в другом городе. Это шанс, но и потеря привычного.",
+  cond:s=>s.turn>=14&&s.flags.momStudy,
+  choices:[
+    {label:"Переехать всей семьёй", hint:"Деньги +30, устойчивость +8, сплочённость −6, здоровье −4", tag:"Перемены",
+      effect:s=>{ chMoney(30); chResilience(8); chCohesion(-6); chHealth(-4);
+        chMember("mom",8,-6); chMember("gran",-8,8); chMember("son",-6,6); s.flags.moved=true; }},
+    {label:"Отказаться ради семьи", hint:"Сплочённость +8, мама −6", tag:"Жертва",
+      effect:s=>{ chCohesion(8); chMember("mom",-6,5); }},
+    {label:"Мама ездит на неделю", hint:"Деньги +15, стресс +8, сплочённость −3", tag:"Компромисс",
+      effect:s=>{ chMoney(15); chMember("mom",-2,8); chCohesion(-3); }}
+  ]},
+
+{ id:"son_career", title:"Сын выбирает путь", sub:"Будущее",
+  text:"Тимур говорит, что хочет бросить учёбу и пойти работать.",
+  cond:s=>s.turn>=18,
+  choices:[
+    {label:"Поддержать выбор", hint:"Сын +10, доверие +8, устойчивость −3", tag:"Свобода",
+      effect:s=>{ chMember("son",10,-6); chTrust(8); chResilience(-3); s.flags.sonWork=true; }},
+    {label:"Уговорить доучиться", hint:"Сын −6, устойчивость +6, сплочённость +3", tag:"Наставление",
+      effect:s=>{ chMember("son",-6,4); chResilience(6); chCohesion(3); }},
+    {label:"Компромисс: работа и учёба", hint:"Сын +4, стресс +8, устойчивость +3", tag:"Баланс",
+      effect:s=>{ chMember("son",4,8); chResilience(3); }}
+  ]},
+
+{ id:"gran_memory", title:"Бабушка забывает", sub:"Тревожный знак",
+  text:"Вера Петровна второй раз забыла выключить газ. Это пугает.",
+  cond:s=>s.turn>=18&&s.members.gran.mood<55,
+  choices:[
+    {label:"Отвести к врачу", hint:"−20 денег, здоровье +8, бабушка +4", tag:"Забота",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chHealth(8); chMember("gran",4,-6); } else toast("Не хватает денег"); }},
+    {label:"Установить датчик газа", hint:"−12 денег, устойчивость +5", tag:"Безопасность",
+      effect:s=>{ chMoney(-12); chResilience(5); }},
+    {label:"Следить самим", hint:"Сплочённость +5, стресс мамы +6", tag:"Семья",
+      effect:s=>{ chCohesion(5); chMember("mom",-2,6); }}
+  ]},
+
+{ id:"son_love", title:"Первая любовь", sub:"Сын",
+  text:"Тимур влюбился. Он стал рассеянным и счастливым одновременно.",
+  cond:s=>s.turn>=12&&s.members.son.mood>55,
+  choices:[
+    {label:"Поговорить по душам", hint:"Сын +8, доверие +7, сплочённость +4", tag:"Диалог",
+      effect:s=>{ chMember("son",8,-5); chTrust(7); chCohesion(4); }},
+    {label:"Отнестись строго", hint:"Сын −8, доверие −5", tag:"Строгость",
+      effect:s=>{ chMember("son",-8,6); chTrust(-5); }},
+    {label:"Не вмешиваться", hint:"Сын +3, сплочённость −2", tag:"Пауза",
+      effect:s=>{ chMember("son",3,-2); chCohesion(-2); }}
+  ]},
+
+{ id:"gran_pension", title:"Пенсия бабушки", sub:"Деньги",
+  text:"Бабушка предлагает отдавать часть пенсии в общий бюджет. Но ей самой нужны лекарства.",
+  cond:s=>s.turn>=6,
+  choices:[
+    {label:"Принять помощь", hint:"Деньги +18, бабушка −6, сплочённость +3", tag:"Практично",
+      effect:s=>{ chMoney(18); chMember("gran",-6,4); chCohesion(3); }},
+    {label:"Отказаться", hint:"Бабушка +6, доверие +5, деньги +0", tag:"Уважение",
+      effect:s=>{ chMember("gran",6,-4); chTrust(5); }},
+    {label:"Брать только на лекарства", hint:"Деньги +8, бабушка +2", tag:"Компромисс",
+      effect:s=>{ chMoney(8); chMember("gran",2,-2); }}
+  ]},
+
+{ id:"school_meeting", title:"Родительское собрание", sub:"Школа",
+  text:"Учительница жалуется на поведение Тимура. Мама занята, бабушка вызвалась пойти.",
+  cond:s=>s.turn%5===0,
+  choices:[
+    {label:"Пойти маме", hint:"Сын −4, стресс +5, репутация +3", tag:"Ответственность",
+      effect:s=>{ chMember("son",-4,5); chReputation(3); chMember("mom",-2,5); }},
+    {label:"Пойти бабушке", hint:"Сплочённость +4, бабушка +3, сын −2", tag:"Семья",
+      effect:s=>{ chCohesion(4); chMember("gran",3,-3); chMember("son",-2,2); }},
+    {label:"Не пойти", hint:"Репутация −5, сын −3", tag:"Ошибка",
+      effect:s=>{ chReputation(-5); chMember("son",-3,3); }}
+  ]},
+
+{ id:"lost_wallet", title:"Потеря кошелька", sub:"Досада",
+  text:"Мама потеряла кошелёк с частью зарплаты.",
+  cond:s=>s.turn%8===3,
+  choices:[
+    {label:"Пережить вместе", hint:"Сплочённость +6, деньги −15", tag:"Поддержка",
+      effect:s=>{ chCohesion(6); chMoney(-15); }},
+    {label:"Искать по городу", hint:"Деньги −5, стресс +6, шанс вернуть", tag:"Надежда",
+      effect:s=>{ chMoney(-5); chMember("mom",-2,6);
+        if(Math.random()<0.4){ chMoney(20); toast("Кошелёк нашелся!"); } }},
+    {label:"Смириться", hint:"Деньги −15, стресс +3", tag:"Принятие",
+      effect:s=>{ chMoney(-15); chMember("mom",-1,3); }}
+  ]},
+
+{ id:"son_pet", title:"Сын просит собаку", sub:"Мечта",
+  text:"Тимур просит собаку. Это ответственность и расходы.",
+  cond:s=>s.turn>=5&&!s.flags.pet,
+  choices:[
+    {label:"Взять собаку", hint:"−15 денег, сын +10, сплочённость +6, здоровье +3", tag:"Радость",
+      effect:s=>{ s.flags.pet=true; chMoney(-15); chMember("son",10,-8); chCohesion(6); chHealth(3); }},
+    {label:"Взять кошку", hint:"−5 денег, сын +5, бабушка +3", tag:"Скромно",
+      effect:s=>{ s.flags.pet=true; chMoney(-5); chMember("son",5,-4); chMember("gran",3,-2); }},
+    {label:"Отказать", hint:"Сын −6, сплочённость −2", tag:"Экономия",
+      effect:s=>{ chMember("son",-6,4); chCohesion(-2); }}
+  ]},
+
+{ id:"mom_health", title:"Мама заболела", sub:"Здоровье",
+  text:"У Ани сильные головные боли. Она всё время на работе.",
+  cond:s=>s.members.mom.stress>70,
+  choices:[
+    {label:"Настоять на обследовании", hint:"−25 денег, здоровье +10, мама +5", tag:"Забота",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chHealth(10); chMember("mom",5,-8); } else toast("Не хватает денег"); }},
+    {label:"Уговорить отдохнуть", hint:"Мама +8, стресс −12, здоровье +3", tag:"Отдых",
+      effect:s=>{ chMember("mom",8,-12); chHealth(3); }},
+    {label:"Ничего не делать", hint:"Здоровье −6, стресс +6", tag:"Ошибка",
+      effect:s=>{ chHealth(-6); chMember("mom",-3,6); }}
+  ]},
+
+{ id:"gran_stories", title:"Бабушкины истории", sub:"Вечер",
+  text:"Бабушка рассказывает, как жила в молодости. Сын слушает впервые за долгое время.",
+  cond:s=>s.turn>=3,
+  choices:[
+    {label:"Слушать всей семьёй", hint:"Сплочённость +8, доверие +5, сын +4", tag:"Память",
+      effect:s=>{ chCohesion(8); chTrust(5); chMember("son",4,-4); chMember("gran",5,-4); }},
+    {label:"Записать на память", hint:"Сплочённость +5, доверие +3", tag:"Современность",
+      effect:s=>{ chCohesion(5); chTrust(3); }},
+    {label:"Сказать «потом»", hint:"Бабушка −4", tag:"Нейтрально",
+      effect:s=>{ chMember("gran",-4,2); }}
+  ]},
+
+{ id:"son_sport", title:"Спортивная секция", sub:"Сын",
+  text:"Тимур хочет в секцию. Нужны деньги на форму и абонемент.",
+  cond:s=>s.turn>=7&&s.members.son.mood>40,
+  choices:[
+    {label:"Записать", hint:"−20 денег, сын +10, здоровье +4", tag:"Развитие",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chMember("son",10,-8); chHealth(4); } else toast("Не хватает денег"); }},
+    {label:"Дворовый спорт", hint:"Бесплатно, сын +4", tag:"Простота",
+      effect:s=>{ chMember("son",4,-4); }},
+    {label:"Отказать", hint:"Сын −5", tag:"Экономия",
+      effect:s=>{ chMember("son",-5,3); }}
+  ]},
+
+{ id:"power_outage", title:"Отключили свет", sub:"Быт",
+  text:"Весь вечер нет электричества. Все сидят при свечах.",
+  cond:s=>s.turn%11===0,
+  choices:[
+    {label:"Устроить вечер при свечах", hint:"Сплочённость +8, доверие +4, все +4", tag:"Тепло",
+      effect:s=>{ chCohesion(8); chTrust(4);
+        chMember("mom",4,-4); chMember("gran",4,-4); chMember("son",5,-4); }},
+    {label:"Разойтись по комнатам", hint:"Сплочённость −2", tag:"Нейтрально",
+      effect:s=>{ chCohesion(-2); }},
+    {label:"Позвонить соседям", hint:"Репутация +3", tag:"Общительность",
+      effect:s=>{ chReputation(3); }}
+  ]},
+
+{ id:"gift_mom", title:"Подарок маме", sub:"День рождения",
+  text:"У мамы день рождения. Сын хочет сделать сюрприз.",
+  cond:s=>s.turn%10===2,
+  choices:[
+    {label:"Сделать сюрприз вместе", hint:"Сплочённость +10, мама +12, доверие +5", tag:"Тепло",
+      effect:s=>{ chCohesion(10); chTrust(5); chMember("mom",12,-8); chMember("son",5,-4); }},
+    {label:"Купить подарок", hint:"−15 денег, мама +8", tag:"Обычно",
+      effect:s=>{ chMoney(-15); chMember("mom",8,-5); }},
+    {label:"Забыть", hint:"Мама −10, сплочённость −6", tag:"Ошибка",
+      effect:s=>{ chMember("mom",-10,6); chCohesion(-6); }}
+  ]},
+
+{ id:"friend_trouble", title:"Друг в беде", sub:"Сын",
+  text:"Друг Тимура попал в неприятность. Сын просит помочь.",
+  cond:s=>s.turn>=13,
+  choices:[
+    {label:"Помочь вместе", hint:"Сплочённость +6, сын +8, репутация +4", tag:"Добро",
+      effect:s=>{ chCohesion(6); chMember("son",8,-5); chReputation(4); }},
+    {label:"Запретить вмешиваться", hint:"Сын −7, доверие −4", tag:"Осторожность",
+      effect:s=>{ chMember("son",-7,5); chTrust(-4); }},
+    {label:"Поговорить с родителями друга", hint:"Репутация +3, сын +3", tag:"Взрослость",
+      effect:s=>{ chReputation(3); chMember("son",3,-2); }}
+  ]},
+
+{ id:"new_year_gift", title:"Секретный подарок", sub:"Праздник",
+  text:"Бабушка тайком откладывает на подарок сыну. Мама узнала.",
+  cond:s=>s.season===3,
+  choices:[
+    {label:"Порадоваться и помочь", hint:"Сплочённость +6, доверие +4, −5 денег", tag:"Тепло",
+      effect:s=>{ chCohesion(6); chTrust(4); chMoney(-5); chMember("son",6,-4); }},
+    {label:"Сказать, что денег нет", hint:"Бабушка −4, сплочённость −2", tag:"Реализм",
+      effect:s=>{ chMember("gran",-4,3); chCohesion(-2); }},
+    {label:"Сделать подарок своими руками", hint:"Сплочённость +8, сын +5, доверие +4", tag:"Творчество",
+      effect:s=>{ chCohesion(8); chTrust(4); chMember("son",5,-4); }}
+  ]},
+
+{ id:"loan_offer", title:"Предложение кредита", sub:"Финансы",
+  text:"Банк предлагает кредит на выгодных условиях. Искушение.",
+  cond:s=>s.turn>=9&&s.money<50,
+  choices:[
+    {label:"Взять кредит", hint:"Деньги +50, долг +2, устойчивость −5", tag:"Риск",
+      effect:s=>{ chMoney(50); chDebt(2); chResilience(-5); }},
+    {label:"Отказаться", hint:"Устойчивость +4", tag:"Осторожность",
+      effect:s=>{ chResilience(4); }},
+    {label:"Взять меньше", hint:"Деньги +20, долг +1", tag:"Компромисс",
+      effect:s=>{ chMoney(20); chDebt(1); }}
+  ]},
+
+{ id:"work_overtime", title:"Сверхурочные", sub:"Работа",
+  text:"Маме предлагают сверхурочные. Деньги нужны, но силы на исходе.",
+  cond:s=>s.members.mom.stress<70,
+  choices:[
+    {label:"Согласиться", hint:"Деньги +25, стресс +12, здоровье −4", tag:"Труд",
+      effect:s=>{ chMoney(25); chMember("mom",-3,12); chHealth(-4); }},
+    {label:"Отказаться", hint:"Стресс −4, деньги −5", tag:"Баланс",
+      effect:s=>{ chMember("mom",2,-4); chMoney(-5); }},
+    {label:"Взять часть", hint:"Деньги +12, стресс +6", tag:"Компромисс",
+      effect:s=>{ chMoney(12); chMember("mom",-1,6); }}
+  ]},
+
+{ id:"son_bad_company", title:"Плохая компания", sub:"Сын",
+  text:"Тимур связался с ребятами, о которых плохо говорят.",
+  cond:s=>s.turn>=15&&s.members.son.stress>50,
+  choices:[
+    {label:"Поговорить по душам", hint:"Сын +6, доверие +6, стресс −6", tag:"Диалог",
+      effect:s=>{ chMember("son",6,-6); chTrust(6); }},
+    {label:"Запретить общение", hint:"Сын −10, стресс +10, доверие −5", tag:"Строгость",
+      effect:s=>{ chMember("son",-10,10); chTrust(-5); }},
+    {label:"Перевести в другую школу", hint:"−15 денег, сын −4, устойчивость +3", tag:"Радикально",
+      effect:s=>{ chMoney(-15); chMember("son",-4,4); chResilience(3); }}
+  ]},
+
+{ id:"mom_friend", title:"Подруга мамы", sub:"Отношения",
+  text:"К маме приехала подруга. Она предлагает уехать с ней работать.",
+  cond:s=>s.turn>=11,
+  choices:[
+    {label:"Поддержать решение мамы", hint:"Мама +8, доверие +6, устойчивость −3", tag:"Свобода",
+      effect:s=>{ chMember("mom",8,-6); chTrust(6); chResilience(-3); }},
+    {label:"Отговорить", hint:"Мама −6, сплочённость +3", tag:"Привязанность",
+      effect:s=>{ chMember("mom",-6,5); chCohesion(3); }},
+    {label:"Пригласить подругу в гости", hint:"Сплочённость +5, репутация +3", tag:"Гостеприимство",
+      effect:s=>{ chCohesion(5); chReputation(3); }}
+  ]},
+
+{ id:"elder_care", title:"Уход за бабушкой", sub:"Ответственность",
+  text:"Вера Петровна уже не справляется одна. Нужно решить, как быть.",
+  cond:s=>s.turn>=20,
+  choices:[
+    {label:"Нанять сиделку", hint:"−40 денег, бабушка +8, здоровье +4", tag:"Забота",
+      effect:s=>{ if(s.money>=40){ chMoney(-40); chMember("gran",8,-8); chHealth(4); } else toast("Не хватает денег"); }},
+    {label:"Ухаживать самим по очереди", hint:"Сплочённость +8, стресс +10, доверие +5", tag:"Семья",
+      effect:s=>{ chCohesion(8); chTrust(5);
+        chMember("mom",-2,10); chMember("son",3,5); chMember("gran",5,-5); }},
+    {label:"Отправить в дом престарелых", hint:"−20 денег, бабушка −12, сплочённость −8", tag:"Тяжёлый выбор",
+      effect:s=>{ chMoney(-20); chMember("gran",-12,12); chCohesion(-8); }}
+  ]},
+
+{ id:"son_exam", title:"Экзамены", sub:"Сын",
+  text:"У Тимура выпускные экзамены. Волнение в доме.",
+  cond:s=>s.turn>=20,
+  choices:[
+    {label:"Помочь готовиться", hint:"Сын +8, сплочённость +6, доверие +4", tag:"Поддержка",
+      effect:s=>{ chMember("son",8,-10); chCohesion(6); chTrust(4); }},
+    {label:"Нанять репетитора", hint:"−30 денег, сын +10, устойчивость +4", tag:"Инвестиция",
+      effect:s=>{ if(s.money>=30){ chMoney(-30); chMember("son",10,-8); chResilience(4); } else toast("Не хватает денег"); }},
+    {label:"Оставить сына одного", hint:"Сын −4, стресс +6", tag:"Пауза",
+      effect:s=>{ chMember("son",-4,6); }}
+  ]},
+
+{ id:"charity_school", title:"Сбор в школе", sub:"Деньги",
+  text:"В школе собирают на ремонт. Сумма немаленькая.",
+  cond:s=>s.turn%7===5,
+  choices:[
+    {label:"Сдать полностью", hint:"−20 денег, репутация +5, сын +2", tag:"Ответственность",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chReputation(5); chMember("son",2,-2); } else toast("Не хватает денег"); }},
+    {label:"Сдать часть", hint:"−10 денег, репутация +2", tag:"Компромисс",
+      effect:s=>{ chMoney(-10); chReputation(2); }},
+    {label:"Не сдавать", hint:"Репутация −4, сын −3", tag:"Экономия",
+      effect:s=>{ chReputation(-4); chMember("son",-3,3); }}
+  ]},
+
+{ id:"mom_birthday", title:"День рождения мамы", sub:"Праздник",
+  text:"Маме исполняется год. Бабушка хочет испечь торт, сын — устроить сюрприз.",
+  cond:s=>s.turn%12===4,
+  choices:[
+    {label:"Устроить большой праздник", hint:"−20 денег, сплочённость +10, мама +12", tag:"Тепло",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chCohesion(10); chMember("mom",12,-10); chMember("son",5,-4); } else toast("Не хватает денег"); }},
+    {label:"Тихо домашний вечер", hint:"Сплочённость +6, мама +8", tag:"Скромно",
+      effect:s=>{ chCohesion(6); chMember("mom",8,-6); }},
+    {label:"Забыть", hint:"Мама −10, сплочённость −5", tag:"Ошибка",
+      effect:s=>{ chMember("mom",-10,6); chCohesion(-5); }}
+  ]},
+
+{ id:"winter_cold", title:"Холодная зима", sub:"Быт",
+  text:"Отопление слабое, дома холодно. Нужно решать.",
+  cond:s=>s.season===3&&s.turn%3===0,
+  choices:[
+    {label:"Купить обогреватель", hint:"−15 денег, здоровье +5", tag:"Практично",
+      effect:s=>{ chMoney(-15); chHealth(5); }},
+    {label:"Утеплиться всем вместе", hint:"Сплочённость +5, здоровье +2", tag:"Семья",
+      effect:s=>{ chCohesion(5); chHealth(2); }},
+    {label:"Терпеть", hint:"Здоровье −5, стресс +4", tag:"Авось",
+      effect:s=>{ chHealth(-5); chMember("mom",-2,4); }}
+  ]},
+
+{ id:"son_help_house", title:"Сын помогает по дому", sub:"Быт",
+  text:"Тимур сам вызвался помочь с ремонтом. Это шанс сблизиться.",
+  cond:s=>s.turn>=6&&s.members.son.mood>50,
+  choices:[
+    {label:"Работать вместе", hint:"Сплочённость +8, сын +8, доверие +5", tag:"Вместе",
+      effect:s=>{ chCohesion(8); chMember("son",8,-6); chTrust(5); }},
+    {label:"Дать ему самостоятельное дело", hint:"Сын +6, устойчивость +4", tag:"Доверие",
+      effect:s=>{ chMember("son",6,-4); chResilience(4); }},
+    {label:"Сказать, что ещё мал", hint:"Сын −6, доверие −3", tag:"Ошибка",
+      effect:s=>{ chMember("son",-6,4); chTrust(-3); }}
+  ]},
+
+{ id:"summer_dacha", title:"Дача бабушки", sub:"Лето",
+  text:"Бабушка зовёт на дачу. Там работа, но и отдых.",
+  cond:s=>s.season===1,
+  choices:[
+    {label:"Поехать всей семьёй", hint:"Сплочённость +8, здоровье +6, все +4", tag:"Отдых",
+      effect:s=>{ chCohesion(8); chHealth(6);
+        chMember("mom",4,-6); chMember("gran",5,-5); chMember("son",4,-5); }},
+    {label:"Отправить только сына", hint:"Сын +4, бабушка +4, сплочённость −2", tag:"Компромисс",
+      effect:s=>{ chMember("son",4,-3); chMember("gran",4,-3); chCohesion(-2); }},
+    {label:"Остаться в городе", hint:"Деньги +5, сплочённость −3", tag:"Работа",
+      effect:s=>{ chMoney(5); chCohesion(-3); }}
+  ]},
+
+{ id:"autumn_cold", title:"Осенняя хандра", sub:"Настроение",
+  text:"Осень, дожди. Все в доме ворчат.",
+  cond:s=>s.season===2,
+  choices:[
+    {label:"Устроить домашний кинотеатр", hint:"−5 денег, сплочённость +7, все +5", tag:"Тепло",
+      effect:s=>{ chMoney(-5); chCohesion(7);
+        chMember("mom",5,-5); chMember("gran",4,-4); chMember("son",6,-5); }},
+    {label:"Каждый сам по себе", hint:"Сплочённость −3", tag:"Пауза",
+      effect:s=>{ chCohesion(-3); }},
+    {label:"Печь пироги с бабушкой", hint:"Сплочённость +6, бабушка +5, −5 денег", tag:"Традиция",
+      effect:s=>{ chCohesion(6); chMoney(-5); chMember("gran",5,-4); }}
+  ]},
+
+{ id:"spring_hope", title:"Весеннее пробуждение", sub:"Весна",
+  text:"Снег растаял. В доме повеяло надеждой.",
+  cond:s=>s.season===0&&s.turn>=8,
+  choices:[
+    {label:"Прогуляться всей семьёй", hint:"Сплочённость +6, здоровье +4, все +4", tag:"Прогулка",
+      effect:s=>{ chCohesion(6); chHealth(4);
+        chMember("mom",4,-4); chMember("gran",3,-3); chMember("son",4,-4); }},
+    {label:"Заняться планами на год", hint:"Устойчивость +5, доверие +4", tag:"Планы",
+      effect:s=>{ chResilience(5); chTrust(4); }},
+    {label:"Обычные дела", hint:"Ничего", tag:"Нейтрально",
+      effect:s=>{}}
+  ]},
+
+{ id:"son_allowance", title:"Карманные деньги", sub:"Сын",
+  text:"Тимур просит карманные деньги. Нужно решить, сколько и за что.",
+  cond:s=>s.turn>=9,
+  choices:[
+    {label:"Давать регулярно", hint:"−5 денег/ход, сын +6, доверие +4", tag:"Воспитание",
+      effect:s=>{ chMoney(-5); chMember("son",6,-4); chTrust(4); }},
+    {label:"За помощь по дому", hint:"Сплочённость +4, сын +4, устойчивость +2", tag:"Труд",
+      effect:s=>{ chCohesion(4); chMember("son",4,-3); chResilience(2); }},
+    {label:"Отказать", hint:"Сын −5, доверие −2", tag:"Экономия",
+      effect:s=>{ chMember("son",-5,3); chTrust(-2); }}
+  ]},
+
+{ id:"gran_recipe", title:"Бабушкин рецепт", sub:"Кухня",
+  text:"Бабушка учит сына готовить своё коронное блюдо.",
+  cond:s=>s.turn>=10,
+  choices:[
+    {label:"Присоединиться всем", hint:"Сплочённость +7, бабушка +6, сын +4", tag:"Традиция",
+      effect:s=>{ chCohesion(7); chMember("gran",6,-4); chMember("son",4,-3); }},
+    {label:"Пусть учатся вдвоём", hint:"Бабушка +4, сын +4, доверие +3", tag:"Поколения",
+      effect:s=>{ chMember("gran",4,-3); chMember("son",4,-3); chTrust(3); }},
+    {label:"Не до этого", hint:"Бабушка −3", tag:"Нейтрально",
+      effect:s=>{ chMember("gran",-3,2); }}
+  ]},
+
+{ id:"mom_apology", title:"Ссора", sub:"Конфликт",
+  text:"Мама и бабушка поссорились из-за мелочи. В доме напряжённо.",
+  cond:s=>s.cohesion<55,
+  choices:[
+    {label:"Помирить их", hint:"Сплочённость +8, доверие +5", tag:"Миротворец",
+      effect:s=>{ chCohesion(8); chTrust(5);
+        chMember("mom",4,-4); chMember("gran",4,-4); }},
+    {label:"Встать на сторону мамы", hint:"Мама +5, бабушка −8, сплочённость −3", tag:"Выбор",
+      effect:s=>{ chMember("mom",5,-2); chMember("gran",-8,6); chCohesion(-3); }},
+    {label:"Не вмешиваться", hint:"Сплочённость −4, стресс +4", tag:"Пауза",
+      effect:s=>{ chCohesion(-4); chMember("mom",-2,4); }}
+  ]},
+
+{ id:"family_trip", title:"Семейная поездка", sub:"Отдых",
+  text:"Есть шанс съездить в соседний город на выходные.",
+  cond:s=>s.money>60&&s.turn%6===2,
+  choices:[
+    {label:"Поехать", hint:"−30 денег, сплочённость +10, все +8", tag:"Отдых",
+      effect:s=>{ chMoney(-30); chCohesion(10);
+        chMember("mom",8,-10); chMember("gran",7,-8); chMember("son",9,-10); }},
+    {label:"Накопить на потом", hint:"Устойчивость +5, savings +10", tag:"Осторожность",
+      effect:s=>{ chResilience(5); s.savings=(s.savings||0)+10; }},
+    {label:"Поехать вдвоём с сыном", hint:"−15 денег, сын +8, сплочённость −3", tag:"Компромисс",
+      effect:s=>{ chMoney(-15); chMember("son",8,-6); chCohesion(-3); }}
+  ]},
+
+{ id:"son_graduation", title:"Выпускной", sub:"Сын",
+  text:"Тимур заканчивает школу. Праздник, слёзы, надежды.",
+  cond:s=>s.turn>=23,
+  choices:[
+    {label:"Устроить большой праздник", hint:"−25 денег, сплочённость +12, все +10", tag:"Тепло",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chCohesion(12);
+        chMember("mom",10,-10); chMember("gran",9,-8); chMember("son",12,-10); } else toast("Не хватает денег"); }},
+    {label:"Скромный семейный ужин", hint:"Сплочённость +7, все +5", tag:"Скромно",
+      effect:s=>{ chCohesion(7);
+        chMember("mom",5,-5); chMember("gran",5,-5); chMember("son",6,-5); }},
+    {label:"Отметить без родителей", hint:"Сын +5, сплочённость −4", tag:"Свобода",
+      effect:s=>{ chMember("son",5,-3); chCohesion(-4); }}
+  ]},
+
+{ id:"old_friend", title:"Старый друг", sub:"Мама",
+  text:"Маме звонит старая подруга и приглашает на встречу выпускников.",
+  cond:s=>s.turn>=13,
+  choices:[
+    {label:"Уговорить пойти", hint:"Мама +8, сплочённость +3", tag:"Свобода",
+      effect:s=>{ chMember("mom",8,-6); chCohesion(3); }},
+    {label:"Пойти вместе", hint:"Сплочённость +5, мама +5, репутация +3", tag:"Семья",
+      effect:s=>{ chCohesion(5); chMember("mom",5,-4); chReputation(3); }},
+    {label:"Остаться дома", hint:"Мама −3, сплочённость +2", tag:"Дом",
+      effect:s=>{ chMember("mom",-3,2); chCohesion(2); }}
+  ]},
+
+{ id:"son_mistake", title:"Ошибка сына", sub:"Проблема",
+  text:"Тимур разбил соседское окно. Нужно решать.",
+  cond:s=>s.turn>=11,
+  choices:[
+    {label:"Извиниться и заплатить", hint:"−15 денег, репутация +5, сын +5", tag:"Ответственность",
+      effect:s=>{ if(s.money>=15){ chMoney(-15); chReputation(5); chMember("son",5,-4); chTrust(4); } else toast("Не хватает денег"); }},
+    {label:"Сделать вид, что не заметили", hint:"Репутация −5, доверие −3", tag:"Ошибка",
+      effect:s=>{ chReputation(-5); chTrust(-3); }},
+    {label:"Пусть сын сам извинится", hint:"Сын +6, доверие +5, репутация +3", tag:"Воспитание",
+      effect:s=>{ chMember("son",6,-3); chTrust(5); chReputation(3); }}
+  ]},
+
+{ id:"mom_fired", title:"Увольнение", sub:"Кризис",
+  text:"Маму уволили. Это уже второй раз за год.",
+  cond:s=>s.flags.jobLoss&&s.turn>=18,
+  choices:[
+    {label:"Поддержать, вместе искать выход", hint:"Сплочённость +8, мама +6, стресс −6", tag:"Солидарность",
+      effect:s=>{ chCohesion(8); chMember("mom",6,-6); chResilience(4); }},
+    {label:"Сказать, что она сама виновата", hint:"Мама −12, сплочённость −10", tag:"Ошибка",
+      effect:s=>{ chMember("mom",-12,12); chCohesion(-10); }},
+    {label:"Начать своё дело", hint:"Деньги −20, устойчивость +6, стресс +8", tag:"Риск",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chResilience(6); chMember("mom",-2,8); } else toast("Не хватает денег"); }}
+  ]},
+
+{ id:"gran_birthday", title:"День рождения бабушки", sub:"Праздник",
+  text:"Вере Петровне исполнилось много лет. Семья готовит сюрприз.",
+  cond:s=>s.turn%13===6,
+  choices:[
+    {label:"Большой праздник", hint:"−20 денег, сплочённость +10, бабушка +12", tag:"Тепло",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chCohesion(10); chMember("gran",12,-8); chMember("son",4,-4); } else toast("Не хватает денег"); }},
+    {label:"Скромный ужин", hint:"Сплочённость +6, бабушка +8", tag:"Скромно",
+      effect:s=>{ chCohesion(6); chMember("gran",8,-5); }},
+    {label:"Подарить фотоальбом", hint:"Сплочённость +7, бабушка +10, доверие +4", tag:"Память",
+      effect:s=>{ chCohesion(7); chMember("gran",10,-6); chTrust(4); }}
+  ]},
+
+{ id:"neighbor_conflict", title:"Конфликт с соседями", sub:"Внешний мир",
+  text:"Соседи жалуются на шум. Назревает ссора.",
+  cond:s=>s.turn%9===4,
+  choices:[
+    {label:"Извиниться и наладить", hint:"Репутация +5, сплочённость +3", tag:"Дипломатия",
+      effect:s=>{ chReputation(5); chCohesion(3); }},
+    {label:"Ответить грубо", hint:"Репутация −6, стресс +5", tag:"Конфликт",
+      effect:s=>{ chReputation(-6); chMember("mom",-3,5); }},
+    {label:"Пригласить на чай", hint:"Репутация +4, сплочённость +4, −5 денег", tag:"Гостеприимство",
+      effect:s=>{ chMoney(-5); chReputation(4); chCohesion(4); }}
+  ]},
+
+{ id:"son_illness", title:"Сын заболел", sub:"Здоровье",
+  text:"Тимур слег. Высокая температура.",
+  cond:s=>s.members.son.stress>60,
+  choices:[
+    {label:"Вызвать врача", hint:"−20 денег, здоровье +8, сын +5", tag:"Забота",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chHealth(8); chMember("son",5,-8); } else toast("Не хватает денег"); }},
+    {label:"Лечить дома", hint:"Здоровье +3, сплочённость +4, сын +3", tag:"Традиция",
+      effect:s=>{ chHealth(3); chCohesion(4); chMember("son",3,-5); }},
+    {label:"Не обращать внимания", hint:"Здоровье −7, сын −6", tag:"Ошибка",
+      effect:s=>{ chHealth(-7); chMember("son",-6,6); }}
+  ]},
+
+{ id:"mom_dream", title:"Мечта мамы", sub:"Личное",
+  text:"Аня призналась, что всегда мечтала открыть маленькое кафе.",
+  cond:s=>s.turn>=15,
+  choices:[
+    {label:"Поддержать мечту", hint:"Мама +12, доверие +6, деньги −10", tag:"Мечта",
+      effect:s=>{ chMoney(-10); chMember("mom",12,-10); chTrust(6); s.flags.momDream=true; }},
+    {label:"Сказать, что это несбыточно", hint:"Мама −8, сплочённость −4", tag:"Реализм",
+      effect:s=>{ chMember("mom",-8,6); chCohesion(-4); }},
+    {label:"Предложить начать с малого", hint:"Мама +6, устойчивость +4, доверие +3", tag:"Практика",
+      effect:s=>{ chMember("mom",6,-5); chResilience(4); chTrust(3); }}
+  ]},
+
+{ id:"family_secret", title:"Семейная тайна", sub:"Откровение",
+  text:"Бабушка призналась, что скрывала часть семейной истории.",
+  cond:s=>s.turn>=17,
+  choices:[
+    {label:"Выслушать и принять", hint:"Доверие +8, сплочённость +5, бабушка +6", tag:"Принятие",
+      effect:s=>{ chTrust(8); chCohesion(5); chMember("gran",6,-6); }},
+    {label:"Осудить", hint:"Бабушка −10, доверие −6", tag:"Осуждение",
+      effect:s=>{ chMember("gran",-10,8); chTrust(-6); }},
+    {label:"Обсудить всей семьёй", hint:"Сплочённость +7, доверие +5, стресс +4", tag:"Открытость",
+      effect:s=>{ chCohesion(7); chTrust(5); chMember("mom",-2,4); }}
+  ]},
+
+{ id:"winter_power", title:"Зимняя подработка", sub:"Деньги",
+  text:"Сын хочет подработать зимой. Мама против, бабушка «за».",
+  cond:s=>s.season===3&&s.turn>=13,
+  choices:[
+    {label:"Разрешить", hint:"Деньги +15, сын +8, доверие +4", tag:"Самостоятельность",
+      effect:s=>{ chMoney(15); chMember("son",8,-4); chTrust(4); }},
+    {label:"Запретить", hint:"Сын −6, сплочённость −2", tag:"Опека",
+      effect:s=>{ chMember("son",-6,4); chCohesion(-2); }},
+    {label:"Разрешить с условиями", hint:"Деньги +8, сын +4, устойчивость +3", tag:"Компромисс",
+      effect:s=>{ chMoney(8); chMember("son",4,-2); chResilience(3); }}
+  ]},
+
+{ id:"spring_repair", title:"Весенний ремонт", sub:"Дом",
+  text:"После зимы дом требует ремонта. Нужно решить, что важнее.",
+  cond:s=>s.season===0&&s.turn>=8,
+  choices:[
+    {label:"Косметический ремонт", hint:"−20 денег, сплочённость +5, устойчивость +4", tag:"Быт",
+      effect:s=>{ chMoney(-20); chCohesion(5); chResilience(4); }},
+    {label:"Только самое необходимое", hint:"−10 денег, устойчивость +2", tag:"Экономия",
+      effect:s=>{ chMoney(-10); chResilience(2); }},
+    {label:"Отложить", hint:"Устойчивость −3", tag:"Пауза",
+      effect:s=>{ chResilience(-3); }}
+  ]},
+
+{ id:"family_tradition", title:"Новая традиция", sub:"Традиции",
+  text:"Сын предлагает завести семейную традицию — например, воскресные завтраки.",
+  cond:s=>s.turn>=7,
+  choices:[
+    {label:"Завести традицию", hint:"Сплочённость +9, доверие +5, все +4", tag:"Традиция",
+      effect:s=>{ chCohesion(9); chTrust(5);
+        chMember("mom",4,-4); chMember("gran",4,-4); chMember("son",6,-4); s.flags.tradition=true; }},
+    {label:"Попробовать пару раз", hint:"Сплочённость +4", tag:"Осторожно",
+      effect:s=>{ chCohesion(4); }},
+    {label:"Отказаться", hint:"Сын −4", tag:"Нейтрально",
+      effect:s=>{ chMember("son",-4,2); }}
+  ]},
+
+{ id:"gran_garden_help", title:"Бабушке нужна помощь", sub:"Огород",
+  text:"Бабушка уже не может сама копать. Просит помочь.",
+  cond:s=>s.season===0&&s.flags.garden,
+  choices:[
+    {label:"Помочь всей семьёй", hint:"Сплочённость +7, бабушка +6, здоровье +2", tag:"Труд",
+      effect:s=>{ chCohesion(7); chMember("gran",6,-5); chHealth(2); }},
+    {label:"Нанять помощника", hint:"−15 денег, бабушка +4", tag:"Практично",
+      effect:s=>{ chMoney(-15); chMember("gran",4,-3); }},
+    {label:"Бросить огород", hint:"Бабушка −6, сплочённость −2", tag:"Отказ",
+      effect:s=>{ chMember("gran",-6,4); chCohesion(-2); }}
+  ]},
+
+{ id:"mom_raise", title:"Повышение", sub:"Работа",
+  text:"Маме предлагают повышение. Больше денег, но и больше ответственности.",
+  cond:s=>s.turn>=16&&s.members.mom.mood>50,
+  choices:[
+    {label:"Согласиться", hint:"Деньги +30, стресс +12, устойчивость +5", tag:"Карьера",
+      effect:s=>{ chMoney(30); chMember("mom",4,12); chResilience(5); }},
+    {label:"Отказаться", hint:"Стресс −6, сплочённость +4", tag:"Баланс",
+      effect:s=>{ chMember("mom",3,-6); chCohesion(4); }},
+    {label:"Согласиться с условием", hint:"Деньги +15, стресс +6, устойчивость +3", tag:"Компромисс",
+      effect:s=>{ chMoney(15); chMember("mom",2,6); chResilience(3); }}
+  ]},
+
+{ id:"son_tattoo", title:"Татуировка", sub:"Сын",
+  text:"Тимур хочет сделать татуировку. Мама в ужасе, бабушка крестится.",
+  cond:s=>s.turn>=19,
+  choices:[
+    {label:"Разрешить", hint:"Сын +8, доверие +5, сплочённость −3", tag:"Свобода",
+      effect:s=>{ chMember("son",8,-4); chTrust(5); chCohesion(-3); }},
+    {label:"Запретить", hint:"Сын −8, доверие −4", tag:"Строгость",
+      effect:s=>{ chMember("son",-8,6); chTrust(-4); }},
+    {label:"Предложить временную", hint:"Сын +4, сплочённость +3", tag:"Компромисс",
+      effect:s=>{ chMember("son",4,-2); chCohesion(3); }}
+  ]},
+
+{ id:"family_dinner_big", title:"Большой семейный ужин", sub:"Праздник",
+  text:"Бабушка хочет собрать всех родственников. Это хлопоты и расходы.",
+  cond:s=>s.turn%14===8,
+  choices:[
+    {label:"Устроить", hint:"−25 денег, сплочённость +10, репутация +5", tag:"Традиция",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chCohesion(10); chReputation(5); } else toast("Не хватает денег"); }},
+    {label:"Скромно", hint:"−10 денег, сплочённость +5", tag:"Скромно",
+      effect:s=>{ chMoney(-10); chCohesion(5); }},
+    {label:"Отказаться", hint:"Бабушка −5, сплочённость −3", tag:"Экономия",
+      effect:s=>{ chMember("gran",-5,3); chCohesion(-3); }}
+  ]},
+
+{ id:"son_volunteer", title:"Волонтёрство", sub:"Сын",
+  text:"Тимур хочет поехать волонтёром в приют. Это благородно, но небезопасно.",
+  cond:s=>s.turn>=16,
+  choices:[
+    {label:"Отпустить", hint:"Сын +8, репутация +5, доверие +5", tag:"Добро",
+      effect:s=>{ chMember("son",8,-5); chReputation(5); chTrust(5); }},
+    {label:"Поехать вместе", hint:"Сплочённость +7, репутация +6, сын +5", tag:"Вместе",
+      effect:s=>{ chCohesion(7); chReputation(6); chMember("son",5,-4); }},
+    {label:"Запретить", hint:"Сын −6, доверие −3", tag:"Опека",
+      effect:s=>{ chMember("son",-6,4); chTrust(-3); }}
+  ]},
+
+{ id:"winter_trip", title:"Зимняя поездка", sub:"Отдых",
+  text:"Есть возможность съездить на горнолыжный курорт. Дорого, но это мечта сына.",
+  cond:s=>s.season===3&&s.money>80,
+  choices:[
+    {label:"Поехать", hint:"−60 денег, сплочённость +12, все +10, здоровье +6", tag:"Мечта",
+      effect:s=>{ chMoney(-60); chCohesion(12); chHealth(6);
+        chMember("mom",9,-10); chMember("gran",7,-8); chMember("son",14,-12); }},
+    {label:"Отложить", hint:"Сын −5, savings +20", tag:"Экономия",
+      effect:s=>{ chMember("son",-5,3); s.savings=(s.savings||0)+20; }},
+    {label:"Поехать только с сыном", hint:"−35 денег, сын +12, сплочённость −4", tag:"Компромисс",
+      effect:s=>{ chMoney(-35); chMember("son",12,-8); chCohesion(-4); }}
+  ]},
+
+{ id:"gran_health2", title:"Плановый осмотр бабушки", sub:"Здоровье",
+  text:"Бабушке нужно пройти обследование. Это время и деньги.",
+  cond:s=>s.turn>=14&&s.health<60,
+  choices:[
+    {label:"Пройти полностью", hint:"−25 денег, здоровье +10, бабушка +5", tag:"Забота",
+      effect:s=>{ if(s.money>=25){ chMoney(-25); chHealth(10); chMember("gran",5,-6); } else toast("Не хватает денег"); }},
+    {label:"Частично", hint:"−10 денег, здоровье +4", tag:"Экономия",
+      effect:s=>{ chMoney(-10); chHealth(4); }},
+    {label:"Отложить", hint:"Здоровье −4", tag:"Пауза",
+      effect:s=>{ chHealth(-4); }}
+  ]},
+
+{ id:"family_photo", title:"Семейное фото", sub:"Память",
+  text:"Есть шанс сделать профессиональное семейное фото.",
+  cond:s=>s.turn>=12,
+  choices:[
+    {label:"Сделать", hint:"−15 денег, сплочённость +7, доверие +4", tag:"Память",
+      effect:s=>{ chMoney(-15); chCohesion(7); chTrust(4); }},
+    {label:"Сфотографироваться самим", hint:"Сплочённость +4", tag:"Простота",
+      effect:s=>{ chCohesion(4); }},
+    {label:"Не до этого", hint:"Ничего", tag:"Нейтрально",
+      effect:s=>{}}
+  ]},
+
+{ id:"son_bike", title:"Велосипед", sub:"Сын",
+  text:"Тимур просит велосипед. Дорого, но полезно.",
+  cond:s=>s.turn>=8&&s.season===0,
+  choices:[
+    {label:"Купить новый", hint:"−30 денег, сын +10, здоровье +3", tag:"Инвестиция",
+      effect:s=>{ if(s.money>=30){ chMoney(-30); chMember("son",10,-6); chHealth(3); } else toast("Не хватает денег"); }},
+    {label:"Купить б/у", hint:"−12 денег, сын +6", tag:"Экономия",
+      effect:s=>{ chMoney(-12); chMember("son",6,-4); }},
+    {label:"Отказать", hint:"Сын −5", tag:"Экономия",
+      effect:s=>{ chMember("son",-5,3); }}
+  ]},
+
+{ id:"mom_rest", title:"Мама хочет отдохнуть", sub:"Забота о себе",
+  text:"Аня мечтает провести день в одиночестве. Без работы и домашних дел.",
+  cond:s=>s.members.mom.stress>55,
+  choices:[
+    {label:"Устроить ей выходной", hint:"Мама +12, стресс −15, сплочённость +5", tag:"Забота",
+      effect:s=>{ chMember("mom",12,-15); chCohesion(5); }},
+    {label:"Отдохнуть вместе", hint:"Сплочённость +7, мама +8, все +4", tag:"Вместе",
+      effect:s=>{ chCohesion(7); chMember("mom",8,-8); chMember("son",4,-4); }},
+    {label:"Сказать «некогда»", hint:"Мама −6, стресс +6", tag:"Ошибка",
+      effect:s=>{ chMember("mom",-6,6); }}
+  ]},
+
+{ id:"family_meeting2", title:"Важное решение", sub:"Совет",
+  text:"Семья обсуждает, стоит ли копить на крупную покупку.",
+  cond:s=>s.turn%10===7,
+  choices:[
+    {label:"Копить всем вместе", hint:"savings +20, сплочённость +5, деньги −10", tag:"Цель",
+      effect:s=>{ chMoney(-10); s.savings=(s.savings||0)+20; chCohesion(5); }},
+    {label:"Потратить сейчас", hint:"Деньги −15, все +6", tag:"Радость",
+      effect:s=>{ chMoney(-15); chMember("son",6,-4); chMember("mom",4,-3); }},
+    {label:"Отложить решение", hint:"Ничего", tag:"Пауза",
+      effect:s=>{}}
+  ]},
+
+{ id:"gran_memory2", title:"Бабушка и внук", sub:"Связь поколений",
+  text:"Бабушка учит Тимура играть в шахматы. Он увлёкся.",
+  cond:s=>s.turn>=12,
+  choices:[
+    {label:"Поощрять", hint:"Сплочённость +7, бабушка +6, сын +6, доверие +4", tag:"Связь",
+      effect:s=>{ chCohesion(7); chTrust(4); chMember("gran",6,-4); chMember("son",6,-4); }},
+    {label:"Присоединиться", hint:"Сплочённость +8, все +4", tag:"Вместе",
+      effect:s=>{ chCohesion(8); chMember("gran",4,-3); chMember("son",4,-3); chMember("mom",3,-3); }},
+    {label:"Не мешать", hint:"Бабушка +2, сын +2", tag:"Пауза",
+      effect:s=>{ chMember("gran",2,-2); chMember("son",2,-2); }}
+  ]},
+
+{ id:"son_school_conflict", title:"Конфликт в школе", sub:"Сын",
+  text:"Тимура обижают в школе. Он не хочет об этом говорить.",
+  cond:s=>s.turn>=10&&s.members.son.stress>50,
+  choices:[
+    {label:"Поговорить и поддержать", hint:"Сын +10, доверие +8, сплочённость +5", tag:"Диалог",
+      effect:s=>{ chMember("son",10,-12); chTrust(8); chCohesion(5); }},
+    {label:"Пойти к директору", hint:"Репутация +3, сын +4, стресс +5", tag:"Защита",
+      effect:s=>{ chReputation(3); chMember("son",4,-6); chMember("mom",-2,5); }},
+    {label:"Сказать «сам разберёшься»", hint:"Сын −8, доверие −5", tag:"Отстранение",
+      effect:s=>{ chMember("son",-8,8); chTrust(-5); }}
+  ]},
+
+{ id:"family_budget", title:"Семейный бюджет", sub:"Финансы",
+  text:"Нужно составить план расходов на месяц. Каждый предлагает своё.",
+  cond:s=>s.turn%8===1,
+  choices:[
+    {label:"Строгая экономия", hint:"Деньги +12, сплочённость −3, стресс +4", tag:"Экономия",
+      effect:s=>{ chMoney(12); chCohesion(-3); chMember("mom",-2,4); }},
+    {label:"Разумный баланс", hint:"Устойчивость +5, доверие +3", tag:"Баланс",
+      effect:s=>{ chResilience(5); chTrust(3); }},
+    {label:"Потратить на радость", hint:"Деньги −12, все +6, сплочённость +5", tag:"Радость",
+      effect:s=>{ chMoney(-12); chCohesion(5);
+        chMember("mom",5,-4); chMember("gran",4,-3); chMember("son",6,-4); }}
+  ]},
+
+{ id:"mom_hobby", title:"Хобби мамы", sub:"Личное",
+  text:"Аня начала вязать. Это её успокаивает.",
+  cond:s=>s.turn>=9,
+  choices:[
+    {label:"Поддержать", hint:"Мама +8, стресс −8, сплочённость +3", tag:"Поддержка",
+      effect:s=>{ chMember("mom",8,-8); chCohesion(3); }},
+    {label:"Попросить связать всем", hint:"Сплочённость +6, мама +5, −5 денег", tag:"Тепло",
+      effect:s=>{ chMoney(-5); chCohesion(6); chMember("mom",5,-5); }},
+    {label:"Отнестись равнодушно", hint:"Мама −3", tag:"Нейтрально",
+      effect:s=>{ chMember("mom",-3,2); }}
+  ]},
+
+{ id:"gran_friend", title:"Подруга бабушки", sub:"Бабуля",
+  text:"К бабушке пришла старая подруга. Они вспоминают молодость.",
+  cond:s=>s.turn>=11,
+  choices:[
+    {label:"Принять и угостить", hint:"Сплочённость +5, бабушка +6, репутация +3, −5 денег", tag:"Гостеприимство",
+      effect:s=>{ chMoney(-5); chCohesion(5); chMember("gran",6,-4); chReputation(3); }},
+    {label:"Дать им побыть вдвоём", hint:"Бабушка +5, доверие +3", tag:"Уважение",
+      effect:s=>{ chMember("gran",5,-4); chTrust(3); }},
+    {label:"Сказать, что некогда", hint:"Бабушка −4", tag:"Нейтрально",
+      effect:s=>{ chMember("gran",-4,3); }}
+  ]},
+
+{ id:"winter_help", title:"Помощь зимой", sub:"Добро",
+  text:"Пожилой соседке нужно расчистить снег. Сын может помочь.",
+  cond:s=>s.season===3,
+  choices:[
+    {label:"Помочь вместе", hint:"Сплочённость +6, репутация +5, сын +4", tag:"Добро",
+      effect:s=>{ chCohesion(6); chReputation(5); chMember("son",4,-3); }},
+    {label:"Отправить сына одного", hint:"Сын +3, репутация +3", tag:"Воспитание",
+      effect:s=>{ chMember("son",3,-2); chReputation(3); }},
+    {label:"Не вмешиваться", hint:"Репутация −2", tag:"Нейтрально",
+      effect:s=>{ chReputation(-2); }}
+  ]},
+
+{ id:"son_report", title:"Табель сына", sub:"Учёба",
+  text:"Тимур принёс табель. Есть и пятёрки, и тройки.",
+  cond:s=>s.turn%7===2,
+  choices:[
+    {label:"Похвалить за хорошее", hint:"Сын +8, доверие +5", tag:"Поддержка",
+      effect:s=>{ chMember("son",8,-5); chTrust(5); }},
+    {label:"Поругать за плохое", hint:"Сын −6, стресс +6", tag:"Строгость",
+      effect:s=>{ chMember("son",-6,6); }},
+    {label:"Разобрать вместе", hint:"Сын +5, устойчивость +4, сплочённость +4", tag:"Диалог",
+      effect:s=>{ chMember("son",5,-4); chResilience(4); chCohesion(4); }}
+  ]},
+
+{ id:"family_walk", title:"Прогулка в парке", sub:"Отдых",
+  text:"Выходной. Можно пойти гулять или остаться дома.",
+  cond:s=>s.turn%5===1,
+  choices:[
+    {label:"Пойти всем вместе", hint:"Сплочённость +7, здоровье +4, все +4", tag:"Прогулка",
+      effect:s=>{ chCohesion(7); chHealth(4);
+        chMember("mom",4,-4); chMember("gran",3,-3); chMember("son",5,-4); }},
+    {label:"Остаться дома", hint:"Сплочённость −2", tag:"Пауза",
+      effect:s=>{ chCohesion(-2); }},
+    {label:"Пойти с сыном", hint:"Сын +6, сплочённость +3, здоровье +2", tag:"Вместе",
+      effect:s=>{ chMember("son",6,-4); chCohesion(3); chHealth(2); }}
+  ]},
+
+{ id:"mom_money_talk", title:"Разговор о деньгах", sub:"Финансы",
+  text:"Мама хочет обсудить финансовое положение. Это непростой разговор.",
+  cond:s=>s.money<30,
+  choices:[
+    {label:"Открыто обсудить", hint:"Доверие +6, сплочённость +5, стресс −3", tag:"Открытость",
+      effect:s=>{ chTrust(6); chCohesion(5); chMember("mom",3,-3); }},
+    {label:"Скрыть проблемы", hint:"Стресс +8, доверие −4", tag:"Утаить",
+      effect:s=>{ chMember("mom",-4,8); chTrust(-4); }},
+    {label:"Вместе составить план", hint:"Устойчивость +6, доверие +4", tag:"План",
+      effect:s=>{ chResilience(6); chTrust(4); }}
+  ]},
+
+{ id:"son_art", title:"Творчество сына", sub:"Сын",
+  text:"Тимур начал рисовать. У него получается.",
+  cond:s=>s.turn>=10,
+  choices:[
+    {label:"Купить краски и холст", hint:"−12 денег, сын +8, сплочённость +4", tag:"Развитие",
+      effect:s=>{ chMoney(-12); chMember("son",8,-5); chCohesion(4); }},
+    {label:"Похвалить", hint:"Сын +5, доверие +3", tag:"Поддержка",
+      effect:s=>{ chMember("son",5,-3); chTrust(3); }},
+    {label:"Сказать, что это баловство", hint:"Сын −7", tag:"Ошибка",
+      effect:s=>{ chMember("son",-7,5); }}
+  ]},
+
+{ id:"gran_cooking", title:"Бабушкина кухня", sub:"Традиция",
+  text:"Бабушка готовит любимое блюдо семьи. Аромат на весь дом.",
+  cond:s=>s.turn%6===3,
+  choices:[
+    {label:"Помочь на кухне", hint:"Сплочённость +6, бабушка +5, все +3", tag:"Тепло",
+      effect:s=>{ chCohesion(6); chMember("gran",5,-4); chMember("son",3,-3); }},
+    {label:"Накрыть стол вместе", hint:"Сплочённость +5, все +4", tag:"Вместе",
+      effect:s=>{ chCohesion(5);
+        chMember("mom",3,-3); chMember("gran",3,-3); chMember("son",3,-3); }},
+    {label:"Заказать еду", hint:"−10 денег, бабушка −3", tag:"Простота",
+      effect:s=>{ chMoney(-10); chMember("gran",-3,2); }}
+  ]},
+
+{ id:"family_talk_night", title:"Ночной разговор", sub:"Откровение",
+  text:"Все не спят. Мама предлагает поговорить по душам.",
+  cond:s=>s.turn%11===6,
+  choices:[
+    {label:"Поговорить до утра", hint:"Доверие +9, сплочённость +6, все +4", tag:"Откровенность",
+      effect:s=>{ chTrust(9); chCohesion(6);
+        chMember("mom",4,-5); chMember("gran",4,-5); chMember("son",5,-5); }},
+    {label:"Коротко обсудить дела", hint:"Доверие +3", tag:"Обычно",
+      effect:s=>{ chTrust(3); }},
+    {label:"Лечь спать", hint:"Доверие −2", tag:"Пауза",
+      effect:s=>{ chTrust(-2); }}
+  ]},
+
+{ id:"son_work_help", title:"Сын помогает с работой", sub:"Сын",
+  text:"Тимур предлагает помочь маме с рабочими делами.",
+  cond:s=>s.turn>=17,
+  choices:[
+    {label:"Принять помощь", hint:"Сын +6, сплочённость +6, деньги +5", tag:"Вместе",
+      effect:s=>{ chMember("son",6,-4); chCohesion(6); chMoney(5); }},
+    {label:"Отказаться, он ещё ребёнок", hint:"Сын −4, доверие −2", tag:"Опека",
+      effect:s=>{ chMember("son",-4,3); chTrust(-2); }},
+    {label:"Дать посильное задание", hint:"Сын +5, устойчивость +3, доверие +3", tag:"Воспитание",
+      effect:s=>{ chMember("son",5,-3); chResilience(3); chTrust(3); }}
+  ]},
+
+{ id:"winter_fire", title:"Пожар в соседнем доме", sub:"Беда",
+  text:"У соседей случился пожар. Нужна помощь.",
+  cond:s=>s.turn>=15,
+  choices:[
+    {label:"Помочь, чем можем", hint:"−10 денег, репутация +8, сплочённость +6", tag:"Добро",
+      effect:s=>{ chMoney(-10); chReputation(8); chCohesion(6); }},
+    {label:"Приютить соседей", hint:"Сплочённость +7, репутация +6, стресс +5", tag:"Милосердие",
+      effect:s=>{ chCohesion(7); chReputation(6); chMember("mom",-2,5); }},
+    {label:"Не вмешиваться", hint:"Репутация −4, сплочённость −2", tag:"Отстранение",
+      effect:s=>{ chReputation(-4); chCohesion(-2); }}
+  ]},
+
+{ id:"son_future", title:"Разговор о будущем", sub:"Сын",
+  text:"Тимур спрашивает, что будет дальше. Он волнуется.",
+  cond:s=>s.turn>=22,
+  choices:[
+    {label:"Обсудить планы вместе", hint:"Доверие +8, сплочённость +6, сын +6", tag:"Диалог",
+      effect:s=>{ chTrust(8); chCohesion(6); chMember("son",6,-6); }},
+    {label:"Сказать, что всё будет хорошо", hint:"Сын +3, доверие +2", tag:"Поддержка",
+      effect:s=>{ chMember("son",3,-3); chTrust(2); }},
+    {label:"Уйти от разговора", hint:"Сын −5, доверие −4", tag:"Отстранение",
+      effect:s=>{ chMember("son",-5,5); chTrust(-4); }}
+  ]},
+
+{ id:"gran_last_wish", title:"Желание бабушки", sub:"Семья",
+  text:"Бабушка говорит, что хочет увидеть, как вся семья соберётся вместе.",
+  cond:s=>s.turn>=24,
+  choices:[
+    {label:"Собрать всю семью", hint:"Сплочённость +12, бабушка +12, доверие +6", tag:"Единство",
+      effect:s=>{ chCohesion(12); chTrust(6); chMember("gran",12,-10); }},
+    {label:"Пообещать", hint:"Бабушка +5", tag:"Слова",
+      effect:s=>{ chMember("gran",5,-4); }},
+    {label:"Сказать, что это невозможно", hint:"Бабушка −8, сплочённость −5", tag:"Отказ",
+      effect:s=>{ chMember("gran",-8,6); chCohesion(-5); }}
+  ]},
+
+{ id:"new_beginning", title:"Новое начало", sub:"Финал",
+  text:"Год завершается. Семья оглядывается на пройденный путь.",
+  cond:s=>s.turn>=27,
+  choices:[
+    {label:"Поблагодарить друг друга", hint:"Сплочённость +8, доверие +6, все +5", tag:"Благодарность",
+      effect:s=>{ chCohesion(8); chTrust(6);
+        chMember("mom",5,-6); chMember("gran",5,-6); chMember("son",5,-6); }},
+    {label:"Построить планы на будущее", hint:"Устойчивость +6, доверие +4", tag:"Планы",
+      effect:s=>{ chResilience(6); chTrust(4); }},
+    {label:"Просто обнять друг друга", hint:"Сплочённость +6, все +4", tag:"Тепло",
+      effect:s=>{ chCohesion(6);
+        chMember("mom",4,-5); chMember("gran",4,-5); chMember("son",4,-5); }}
+  ]},
+
+{ id:"mom_apology2", title:"Примирение", sub:"Отношения",
+  text:"Мама и сын не разговаривают после ссоры.",
+  cond:s=>s.trust<40,
+  choices:[
+    {label:"Помочь им помириться", hint:"Сплочённость +8, доверие +8, все +5", tag:"Миротворец",
+      effect:s=>{ chCohesion(8); chTrust(8); chMember("mom",5,-4); chMember("son",5,-4); }},
+    {label:"Дать время", hint:"Доверие −3, сплочённость −2", tag:"Пауза",
+      effect:s=>{ chTrust(-3); chCohesion(-2); }},
+    {label:"Поговорить с каждым отдельно", hint:"Доверие +5, сплочённость +4", tag:"Диалог",
+      effect:s=>{ chTrust(5); chCohesion(4); }}
+  ]},
+
+{ id:"son_choice_university", title:"Выбор университета", sub:"Сын",
+  text:"Тимур выбирает между университетом и работой.",
+  cond:s=>s.turn>=25,
+  choices:[
+    {label:"Поддержать университет", hint:"−20 денег, сын +8, устойчивость +6", tag:"Будущее",
+      effect:s=>{ if(s.money>=20){ chMoney(-20); chMember("son",8,-6); chResilience(6); } else toast("Не хватает денег"); }},
+    {label:"Поддержать работу", hint:"Деньги +10, сын +6, устойчивость −3", tag:"Практика",
+      effect:s=>{ chMoney(10); chMember("son",6,-4); chResilience(-3); }},
+    {label:"Пусть решит сам", hint:"Доверие +7, сын +3", tag:"Свобода",
+      effect:s=>{ chTrust(7); chMember("son",3,-3); }}
+  ]},
+
+{ id:"gran_wisdom", title:"Мудрость бабушки", sub:"Семья",
+  text:"Бабушка говорит: «Очаг горит, пока в него подбрасывают дрова».",
+  cond:s=>s.turn>=20,
+  choices:[
+    {label:"Принять к сердцу", hint:"Сплочённость +6, доверие +5, бабушка +5", tag:"Мудрость",
+      effect:s=>{ chCohesion(6); chTrust(5); chMember("gran",5,-4); }},
+    {label:"Записать её слова", hint:"Доверие +4, сплочённость +3", tag:"Память",
+      effect:s=>{ chTrust(4); chCohesion(3); }},
+    {label:"Отмахнуться", hint:"Бабушка −3", tag:"Нейтрально",
+      effect:s=>{ chMember("gran",-3,2); }}
+  ]},
+
+{ id:"family_test", title:"Испытание", sub:"Кризис",
+  text:"Семью ждёт очередное испытание. Всё зависит от выбора.",
+  cond:s=>s.turn%13===11,
+  choices:[
+    {label:"Держаться вместе", hint:"Сплочённость +10, устойчивость +6, все +5", tag:"Единство",
+      effect:s=>{ chCohesion(10); chResilience(6);
+        chMember("mom",5,-6); chMember("gran",5,-6); chMember("son",5,-6); }},
+    {label:"Каждый сам за себя", hint:"Сплочённость −8, устойчивость −5", tag:"Разрозненность",
+      effect:s=>{ chCohesion(-8); chResilience(-5); }},
+    {label:"Попросить помощи у друзей", hint:"Репутация +4, устойчивость +4, −5 денег", tag:"Внешняя опора",
+      effect:s=>{ chMoney(-5); chReputation(4); chResilience(4); }}
+  ]},
+
+{ id:"final_reflection", title:"Размышление", sub:"Финал",
+  text:"Семья пережила многое. Пришло время подвести итоги.",
+  cond:s=>s.turn>=27,
+  choices:[
+    {label:"Поблагодарить друг друга", hint:"Сплочённость +8, доверие +6, все +5", tag:"Благодарность",
+      effect:s=>{ chCohesion(8); chTrust(6);
+        chMember("mom",5,-6); chMember("gran",5,-6); chMember("son",5,-6); }},
+    {label:"Построить планы", hint:"Устойчивость +6, доверие +4", tag:"Планы",
+      effect:s=>{ chResilience(6); chTrust(4); }},
+    {label:"Просто обнять", hint:"Сплочённость +6, все +4", tag:"Тепло",
+      effect:s=>{ chCohesion(6);
+        chMember("mom",4,-5); chMember("gran",4,-5); chMember("son",4,-5); }}
+  ]}
+];
+
+/* ============================================================
+   ДОСТИЖЕНИЯ
+   ============================================================ */
+const ACHIEVEMENTS = [
+  {id:"first_steps", name:"Первые шаги", desc:"Сделать первый выбор", test:s=>s.turn>=1},
+  {id:"warm_house", name:"Тёплый дом", desc:"Сплочённость ≥ 80", test:s=>s.cohesion>=80},
+  {id:"iron_will", name:"Железная устойчивость", desc:"Устойчивость ≥ 80", test:s=>s.resilience>=80},
+  {id:"trusted", name:"Доверие", desc:"Доверие ≥ 80", test:s=>s.trust>=80},
+  {id:"healthy", name:"Здоровые", desc:"Здоровье ≥ 85", test:s=>s.health>=85},
+  {id:"famous", name:"Уважение", desc:"Репутация ≥ 80", test:s=>s.reputation>=80},
+  {id:"rich", name:"Богачи", desc:"Деньги ≥ 100", test:s=>s.money>=100},
+  {id:"garden", name:"Огородники", desc:"Посадить огород", test:s=>s.flags.garden},
+  {id:"pet", name:"Пушистый друг", desc:"Взять питомца", test:s=>s.flags.pet},
+  {id:"sea", name:"Море", desc:"Увидеть море", test:s=>s.flags.sea},
+  {id:"tradition", name:"Традиция", desc:"Завести традицию", test:s=>s.flags.tradition},
+  {id:"moved", name:"Переезд", desc:"Сменить город", test:s=>s.flags.moved},
+  {id:"mom_dream", name:"Мечта мамы", desc:"Поддержать мечту", test:s=>s.flags.momDream},
+  {id:"debt_free", name:"Без долгов", desc:"Выплатить все долги", test:s=>s.debt===0&&s.turn>10},
+  {id:"survivor", name:"Выживший", desc:"Пережить кризис", test:s=>s.flags.jobLoss&&s.resilience>=40},
+  {id:"family_hero", name:"Герой семьи", desc:"Сплочённость ≥ 90", test:s=>s.cohesion>=90},
+  {id:"peacemaker", name:"Миротворец", desc:"Помирить семью", test:s=>s.cohesion>=70&&s.trust>=70},
+  {id:"hard_worker", name:"Труженик", desc:"Много работать", test:s=>s.money>=80&&s.members.mom.stress<50},
+  {id:"wise", name:"Мудрец", desc:"Доверие ≥ 90", test:s=>s.trust>=90},
+  {id:"unbreakable", name:"Несгибаемые", desc:"Устойчивость ≥ 90", test:s=>s.resilience>=90},
+  {id:"full_house", name:"Полный дом", desc:"Все счастливы", test:s=>s.members.mom.mood>=70&&s.members.gran.mood>=70&&s.members.son.mood>=70},
+  {id:"legend", name:"Легенда", desc:"Все ресурсы ≥ 70", test:s=>s.cohesion>=70&&s.resilience>=70&&s.trust>=70&&s.health>=70&&s.reputation>=70},
+  {id:"new_era", name:"Новая эра", desc:"Дойти до конца", test:s=>s.turn>=TOTAL_TURNS}
+];
+
+function checkAchievements(){
+  for(const a of ACHIEVEMENTS){
+    if(!state.achievements.includes(a.id) && a.test(state)){
+      state.achievements.push(a.id);
+      addLog(`Достижение: ${a.name}`, "up");
+      toast(`🏆 ${a.name}`);
+      sfxAchieve();
+    }
+  }
+}
+
+/* ============================================================
+   ВЫБОР СОБЫТИЯ
+   ============================================================ */
+function chooseEvent(){
+  const s=state;
+  const pool=EVENTS.filter(e=>{
+    if(s.usedEvents.includes(e.id)&&!["dinner","rent","groceries"].includes(e.id)) return false;
+    if(e.phase!==undefined&&e.phase!==null&&e.phase!==s.season) return false;
+    if(e.cond&&!e.cond(s)) return false;
+    return true;
+  });
+  if(!pool.length) return EVENTS.find(e=>e.id==="dinner");
+  // Взвешенный выбор: сезонные и условные — приоритет
+  const weighted=pool.map(e=>({
+    e,
+    w:(e.phase===s.season?3:1)+(e.cond&&!["rent","dinner","groceries"].includes(e.id)?2:1)
+  }));
+  const total=weighted.reduce((a,b)=>a+b.w,0);
+  let r=Math.random()*total;
+  for(const {e,w} of weighted){ r-=w; if(r<=0) return e; }
+  return pool[0];
+}
+
+/* ============================================================
+   РЕНДЕР
+   ============================================================ */
+function render(){
+  const s=state;
+  document.getElementById("cohVal").textContent=s.cohesion;
+  document.getElementById("resVal").textContent=s.resilience;
+  document.getElementById("truVal").textContent=s.trust;
+  document.getElementById("heaVal").textContent=s.health;
+  document.getElementById("repVal").textContent=s.reputation;
+  document.getElementById("moneyVal").textContent=s.money;
+  document.getElementById("timeVal").textContent=`${s.year} г. · ${SEASONS[s.season]}`;
+  document.getElementById("cohBar").style.width=s.cohesion+"%";
+  document.getElementById("resBar").style.width=s.resilience+"%";
+  document.getElementById("truBar").style.width=s.trust+"%";
+  document.getElementById("heaBar").style.width=s.health+"%";
+  document.getElementById("repBar").style.width=s.reputation+"%";
+  document.getElementById("phaseLabel").textContent=
+    `Год ${s.year} · ${SEASONS[s.season]} · ход ${s.turn+1}/${TOTAL_TURNS}`;
+
+  // Члены семьи
+  const m=s.members;
+  const moodWord=v=>v>=75?"светло":v>=55?"ровно":v>=35?"тревожно":"тяжело";
+  document.getElementById("members").innerHTML=Object.entries(m).map(([id,x])=>`
+    <div class="member">
+      <div class="name">${x.name}<span class="role">${x.role}</span></div>
+      <div class="mood">Настроение: ${x.mood} (${moodWord(x.mood)}) · Стресс: ${x.stress}</div>
+      <div class="mini moodbar"><i style="width:${x.mood}%"></i></div>
+      <div class="mini stressbar"><i style="width:${x.stress}%"></i></div>
+    </div>`).join("");
+
+  // Достижения
+  document.getElementById("achievements").innerHTML=ACHIEVEMENTS.map(a=>{
+    const on=s.achievements.includes(a.id);
+    return `<span class="badge ${on?"on":""}" title="${a.desc}">${on?"✓ ":""}${a.name}</span>`;
+  }).join("");
+
+  // Лог
+  document.getElementById("log").innerHTML=s.log.map(l=>
+    `<p class="${l.kind}">${l.text}</p>`).join("")||"<p>Пока тихо…</p>";
+
+  // Сцена
+  const ev=s.pending;
+  if(!ev) return;
+  document.getElementById("sceneTitle").textContent=ev.title;
+  document.getElementById("sceneSub").textContent=ev.sub||"";
+  document.getElementById("sceneText").textContent=ev.text;
+  const box=document.getElementById("choices");
+  box.innerHTML="";
+  ev.choices.forEach((c,i)=>{
+    const btn=document.createElement("button");
+    btn.className="choice";
+    btn.innerHTML=`${c.tag?`<span class="tag">${c.tag}</span>`:""}${c.label}`+
+      (c.hint?`<small>${c.hint}</small>`:"");
+    btn.onclick=()=>makeChoice(ev,i);
+    box.appendChild(btn);
+  });
+
+  // График
+  drawGraph();
+}
+
+/* ---------- График ---------- */
+function drawGraph(){
+  const cv=document.getElementById("graph");
+  if(!cv) return;
+  const ctx=cv.getContext("2d");
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#161311"; ctx.fillRect(0,0,W,H);
+  const hist=state.history;
+  if(hist.length<2) return;
+  const max=hist.length;
+  const colors={cohesion:"#e08a3c",resilience:"#7fb069",trust:"#6fa8dc"};
+  for(const key of ["cohesion","resilience","trust"]){
+    ctx.beginPath();
+    ctx.strokeStyle=colors[key];
+    ctx.lineWidth=1.5;
+    hist.forEach((p,i)=>{
+      const x=(i/(max-1))*(W-10)+5;
+      const y=H-((p[key]/100)*(H-10))-5;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+}
+
+/* ============================================================
+   ХОД
+   ============================================================ */
+function makeChoice(ev,idx){
+  const c=ev.choices[idx];
+  c.effect(state);
+  if(!state.usedEvents.includes(ev.id)) state.usedEvents.push(ev.id);
+
+  // Естественная динамика
+  state.members.mom.stress=clamp(state.members.mom.stress+rnd(-2,3));
+  state.members.gran.stress=clamp(state.members.gran.stress+rnd(-2,3));
+  state.members.son.stress=clamp(state.members.son.stress+rnd(-3,2));
+
+  // Сезонные доходы/расходы
+  if(state.season===1) chMoney(-8);
+  if(state.season===3) chMoney(10);
+
+  // Скрытые накопления
+  if(state.savings>0 && state.season===0){ state.savings+=2; }
+
+  // Запись истории
+  state.history.push({
+    turn:state.turn,
+    cohesion:state.cohesion,
+    resilience:state.resilience,
+    trust:state.trust
+  });
+
+  advanceTurn();
+}
+
+function advanceTurn(){
+  const s=state;
+  s.turn++;
+  s.season++;
+  if(s.season>3){ s.season=0; s.year++; }
+
+  checkAchievements();
+
+  if(s.turn>=TOTAL_TURNS || s.cohesion<=0 || s.resilience<=0){
+    endGame();
+    return;
+  }
+  if(s.cohesion<=10||s.resilience<=10){
+    addLog("Семья на грани…","down");
+  }
+  save();
+  s.pending=chooseEvent();
+  render();
+}
+
+/* ============================================================
+   КОНЦОВКИ (матрица 3×3×3 + особые)
+   ============================================================ */
+function endGame(){
+  state.over=true;
+  const s=state;
+  const c=s.cohesion, r=s.resilience, t=s.trust;
+
+  // Особые концовки
+  let special=null;
+  if(c<=0||r<=0){
+    special={title:"Очаг погас", text:"Семья не выдержала бурю. Дом опустел, разговоры смолкли. Но даже из пепла иногда разгорается новое пламя — если начать заново."};
+  } else if(s.flags.sea && s.flags.tradition && c>=80){
+    special={title:"Счастливая семья", text:"Море, традиции, тёплые вечера. Это не идеал — это труд, ставший привычкой. Очаг горит ровно и ярко."};
+  } else if(s.flags.moved && r>=75){
+    special={title:"Новая жизнь", text:"Переезд дался нелегко, но семья выстояла. В новом городе — новый очаг, и он горит."};
+  } else if(s.flags.momDream && t>=75){
+    special={title:"Мечта сбылась", text:"Мама открыла маленькое кафе. Бабушка печёт пироги, сын помогает. Очаг стал делом жизни."};
+  } else if(s.flags.pet && c>=70){
+    special={title:"Полный дом", text:"Собака, смех, ужины вместе. Семья нашла своё тепло в простых вещах."};
+  } else if(s.debt>=3){
+    special={title:"Долговая яма", text:"Долги съели всё. Семья держится на упрямстве, но очаг едва тлеет."};
+  }
+
+  if(special){
+    showEnd(special.title, special.text);
+    return;
+  }
+
+  // Матрица
+  const tier=(v)=>v>=70?"high":v>=45?"mid":"low";
+  const key=`${tier(c)}-${tier(r)}-${tier(t)}`;
+  const MATRIX={
+    "high-high-high":{title:"Крепкий очаг", text:"Буря прошла, а очаг горит ровно и тепло. Мама, бабушка и сын научились слышать друг друга. Это не идеал — это труд, ставший привычкой."},
+    "high-high-mid":{title:"Надёжный дом", text:"Семья крепка и устойчива. Доверие ещё строится, но фундамент уже есть."},
+    "high-high-low":{title:"Внешне крепкие", text:"Со стороны — образцовая семья. Но внутри не хватает доверия. Работа над отношениями ещё впереди."},
+    "high-mid-high":{title:"Тёплый дом", text:"Сплочённость и доверие есть, но устойчивость хромает. Семья переживёт бурю, если будет держаться вместе."},
+    "high-mid-mid":{title:"Обычная семья", text:"Есть и тепло, и трудности. Очаг горит неровно, но не гаснет."},
+    "high-mid-low":{title:"Хрупкое тепло", text:"Сплочённость есть, но доверие подорвано. Нужны честные разговоры."},
+    "high-low-high":{title:"На грани", text:"Семья держится на упрямстве и доверии. Устойчивость низка — нужны перемены."},
+    "high-low-mid":{title:"Держатся вместе", text:"Тепло и доверие средние. Устойчивость — слабое место."},
+    "high-low-low":{title:"Трещина", text:"Сплочённость высока, но доверие и устойчивость на нуле. Семья может рассыпаться."},
+    "mid-high-high":{title:"Устойчивые", text:"Семья устойчива и доверяет друг другу, но сплочённости не хватает. Нужны общие традиции."},
+    "mid-high-mid":{title:"Крепкие", text:"Устойчивость и доверие есть. Сплочённость — средняя."},
+    "mid-high-low":{title:"Далеко друг от друга", text:"Устойчивость есть, но доверие и сплочённость низки. Каждый сам по себе."},
+    "mid-mid-high":{title:"Доверие", text:"Доверие есть, но сплочённость и устойчивость средние."},
+    "mid-mid-mid":{title:"Средний путь", text:"Всё среднее. Очаг горит, но не ярко."},
+    "mid-mid-low":{title:"Серые будни", text:"Всё среднее, доверие низкое. Нужны перемены."},
+    "mid-low-high":{title:"Доверие на фоне", text:"Доверие есть, но устойчивость и сплочённость низки."},
+    "mid-low-mid":{title:"Шаткое равновесие", text:"Семья держится, но шатко."},
+    "mid-low-low":{title:"На краю", text:"Все ресурсы низки. Семья на грани."},
+    "low-high-high":{title:"Разрозненные", text:"Устойчивость и доверие есть, но сплочённости нет. Семья живёт вместе, но каждый сам по себе."},
+    "low-high-mid":{title:"Холодный дом", text:"Устойчивость есть, но тепла мало."},
+    "low-high-low":{title:"Одиночество вдвоём", text:"Устойчивость есть, но доверия и сплочённости нет."},
+    "low-mid-high":{title:"Доверие без тепла", text:"Доверие есть, но сплочённость и устойчивость низки."},
+    "low-mid-mid":{title:"Тлеющий очаг", text:"Семья держится на инерции."},
+    "low-mid-low":{title:"Почти погас", text:"Ресурсы на исходе. Нужна помощь."},
+    "low-low-high":{title:"Доверие в пустоте", text:"Доверие есть, но всё остальное — низко."},
+    "low-low-mid":{title:"Угасание", text:"Семья медленно угасает."},
+    "low-low-low":{title:"Холодный дом", text:"Формально семья вместе, но тепла почти нет. Каждый живёт своей жизнью. Может быть, следующий год всё изменит."}
+  };
+  const res=MATRIX[key]||MATRIX["mid-mid-mid"];
+  showEnd(res.title, res.text);
+}
+
+function showEnd(title, text){
+  document.getElementById("endTitle").textContent=title;
+  document.getElementById("endText").textContent=
+    text+`\n\nИтог: сплочённость ${state.cohesion}, устойчивость ${state.resilience}, доверие ${state.trust}, здоровье ${state.health}, репутация ${state.reputation}, деньги ${state.money}.`+
+    `\nДостижений: ${state.achievements.length}/${ACHIEVEMENTS.length}.`;
+  document.getElementById("overlay").classList.add("show");
+  save();
+}
+
+function hideOverlay(){
+  document.getElementById("overlay").classList.remove("show");
+}
+
+/* ============================================================
+   СОХРАНЕНИЕ
+   ============================================================ */
+function save(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    const s=JSON.parse(raw);
+    if(!s||typeof s.cohesion!=="number") return null;
+    return s;
+  }catch(e){ return null; }
+}
+
+/* ============================================================
+   СТАРТ / РЕСТАРТ
+   ============================================================ */
+function start(){
+  const loaded=load();
+  if(loaded&&!loaded.over){
+    state=loaded;
+    state.pending=state.pending||chooseEvent();
+    render();
+    toast("Игра восстановлена");
+  } else {
+    state=newState();
+    state.pending=chooseEvent();
+    addLog("История начинается.","neutral");
+    render();
+    save();
+  }
+}
+
+function restart(){
+  localStorage.removeItem(SAVE_KEY);
+  document.getElementById("overlay").classList.remove("show");
+  state=newState();
+  state.pending=chooseEvent();
+  addLog("Новая история.","neutral");
+  render();
+  save();
+}
+
+/* ============================================================
+   ЗАПУСК
+   ============================================================ */
+window.addEventListener("DOMContentLoaded", start);
+</script>
+</body>
+</html>
